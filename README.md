@@ -11,6 +11,7 @@ Eine statische Webseite für iPad und Browser. Sie zeigt die Notenblätter aus `
 | Voriges Lied | **Doppeltipp auf die linke Hälfte** (oder Pfeil ←). Mitten im Lied springt der erste Doppeltipp an den Liedanfang |
 | Verzeichnis | Taste unten links oder vom linken Rand wischen. Ein Lied antippen startet es sofort |
 | Tempo | Regler rechts in der Mitte: ziehen, oder oben − / unten + antippen. **100 % ist bei jedem Lied gleich schnell.** Jedes Lied hat ein empfohlenes Tempo (weißer Punkt am Regler), auf das der Regler beim Liedwechsel springt. ↺ setzt das Lied auf diesen Wert zurück. Eigene Änderungen werden pro Lied gespeichert |
+| Vollbild | Taste oben rechts neben dem Zoom (oder F). Fehlt sie, kann der Browser kein Vollbild: dann *Teilen → Zum Home-Bildschirm* |
 | Zoom | oben rechts − / +, mit zwei Fingern (Pinch) oder Strg + Mausrad. Ein Tipp auf die Prozentzahl passt die Breite wieder ein |
 
 - Vor jedem neuen Lied bremst die Seite ab, hält 2 Sekunden an und läuft dann weich wieder los.
@@ -18,6 +19,10 @@ Eine statische Webseite für iPad und Browser. Sie zeigt die Notenblätter aus `
 - Mit dem Finger scrollen ist jederzeit möglich. Danach läuft die Wiedergabe an der neuen Stelle weiter.
 - **Einstellungen** (unten im Verzeichnis): Notenbreite, Höhe der Lesemarke, Nachtmodus, „nach jedem Lied anhalten“ und Originalseiten.
 - Auf dem iPad über *Teilen → Zum Home-Bildschirm* öffnen, dann läuft die Seite im Vollbild. Der Bildschirm bleibt beim Abspielen an.
+
+## Auf den Fernseher (Apple TV)
+
+Auf dem iPad das Kontrollzentrum öffnen → **Bildschirmsynchronisierung** → Apple TV wählen. Das iPad am besten **quer** halten, dann füllt das Bild den Fernseher fast ganz aus. Hochkant gibt es breite schwarze Ränder. Die Bedienelemente sind beim Abspielen gedimmt, aber auf dem Fernseher mit zu sehen.
 
 ## Strophen und Wiederholungen
 

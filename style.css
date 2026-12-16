@@ -287,3 +287,10 @@ body.editing #btnPlay, body.editing #btnList, body.editing #speedCtl, body.editi
 .ed-btn.primary { background: var(--gold); color: var(--pine); }
 .ed-btn.danger { color: var(--berry); }
 .ed-btn:disabled { opacity: .5; }
+
+/* Vollbild */
+.zsep { width: 1px; height: 28px; background: rgba(255,255,255,.2); margin: 0 2px; }
+#btnFs[hidden] + .zsep { display: none; }
+.i-fsx { display: none; }
+body.fs .i-fs { display: none; }
+body.fs .i-fsx { display: block; }

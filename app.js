@@ -409,6 +409,7 @@
     else if (k === '+' || k === 'ArrowUp') { e.preventDefault(); changeSpeed(+5); }
     else if (k === '-' || k === 'ArrowDown') { e.preventDefault(); changeSpeed(-5); }
     else if (k === 'l') openDrawer(!body.classList.contains('drawer'));
+    else if (k === 'f') toggleFs();
   });
 
   // ---------- Verzeichnis ----------
@@ -557,6 +558,27 @@
     e.preventDefault();
     setZoom(zoomPct() * Math.exp(-e.deltaY / 300), e.clientX);
   }, { passive: false });
+
+  // ---------- Vollbild (iPad-Safari: webkit-Variante; iPhone kann es nicht) ----------
+  const root = document.documentElement;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const canFs = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+  function toggleFs() {
+    try {
+      if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else {
+        const r = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+        if (r && r.catch) r.catch(() => toast('Vollbild wird hier nicht unterstützt', 'Tipp: Teilen → Zum Home-Bildschirm'));
+      }
+    } catch { toast('Vollbild wird hier nicht unterstützt', 'Tipp: Teilen → Zum Home-Bildschirm'); }
+  }
+  const onFs = () => { body.classList.toggle('fs', !!fsEl()); setTimeout(() => { applyOpts(); relayoutKeep(); }, 300); };
+  document.addEventListener('fullscreenchange', onFs);
+  document.addEventListener('webkitfullscreenchange', onFs);
+  // als Home-Bildschirm-App läuft die Seite ohnehin im Vollbild
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (canFs && !standalone) $('#btnFs').hidden = false;
+  $('#btnFs').onclick = () => { toggleFs(); activity(); };
 
   // ---------- Bildschirm wach halten ----------
   async function lockWake() {
