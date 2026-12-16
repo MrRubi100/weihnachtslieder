@@ -1,0 +1,458 @@
+{
+ "songs": [
+  {
+   "n": 1,
+   "title": "Es ist ein Ros entsprungen",
+   "by": "Michael Praetorius 1609",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/01-1.webp",
+     "w": 1700,
+     "h": 2258,
+     "sec": 64
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "title": "Away in a Manger",
+   "by": "W. J. Kirkpatrick / D. Willcocks",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/02-1.webp",
+     "w": 1700,
+     "h": 2221,
+     "sec": 40
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "title": "O Bethlehem, du kleine Stadt",
+   "by": "Engl. Melodie / R. Vaughan Williams",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/03-1.webp",
+     "w": 1700,
+     "h": 2321,
+     "sec": 48
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "title": "Lobt Gott, ihr Christen alle gleich",
+   "by": "Joh. Hermann Schein 1627",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/04-1.webp",
+     "w": 1700,
+     "h": 2304,
+     "sec": 32
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "title": "Der Morgenstern ist aufgedrungen",
+   "by": "Michael Praetorius 1609",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/05-1.webp",
+     "w": 1700,
+     "h": 2200,
+     "sec": 45
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "title": "Drei Könige wandern",
+   "by": "Peter Cornelius / H. G. Pflüger",
+   "voices": "Solo, Chor, Klavier",
+   "views": [
+    {
+     "src": "scores/06-1.webp",
+     "w": 1700,
+     "h": 2523,
+     "sec": 55
+    },
+    {
+     "src": "scores/06-2.webp",
+     "w": 1700,
+     "h": 2348,
+     "sec": 65
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "title": "Alle Welt freue sich",
+   "by": "C. Saint-Saëns",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/07-1.webp",
+     "w": 1700,
+     "h": 2404,
+     "sec": 75
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "title": "In dulci jubilo",
+   "by": "Johann Walter 1544",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/08-1.webp",
+     "w": 1700,
+     "h": 2414,
+     "sec": 45
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "title": "Fröhlich soll mein Herze springen",
+   "by": "Johann Crüger 1657",
+   "voices": "SATB + 2 Instr.",
+   "views": [
+    {
+     "src": "scores/09-1.webp",
+     "w": 1700,
+     "h": 2330,
+     "sec": 35
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "title": "Tochter Zion, freue dich",
+   "by": "Georg Friedrich Händel 1746",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/10-1.webp",
+     "w": 1700,
+     "h": 2309,
+     "sec": 55
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "title": "Nun singet und seid froh",
+   "by": "Michael Praetorius 1609",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/11-1.webp",
+     "w": 1610,
+     "h": 2532,
+     "sec": 42
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "title": "Wie soll ich dich empfangen",
+   "by": "J. S. Bach, Weihnachtsoratorium Nr. 5",
+   "voices": "SATB + Orchester",
+   "views": [
+    {
+     "src": "scores/12-1.webp",
+     "w": 1700,
+     "h": 2521,
+     "sec": 55
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "title": "Joy to the World",
+   "by": "Lowell Mason",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/13-1.webp",
+     "w": 1700,
+     "h": 2365,
+     "sec": 40
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "title": "Machet die Tore weit",
+   "by": "Andreas Hammerschmidt",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/14-1.webp",
+     "w": 1700,
+     "h": 2404,
+     "sec": 40
+    },
+    {
+     "src": "scores/14-2.webp",
+     "w": 1700,
+     "h": 2568,
+     "sec": 55
+    },
+    {
+     "src": "scores/14-3.webp",
+     "w": 1700,
+     "h": 2414,
+     "sec": 52
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "title": "Ich steh an deiner Krippen hier (WO 59)",
+   "by": "J. S. Bach, Weihnachtsoratorium Nr. 59",
+   "voices": "SATB + Orchester",
+   "views": [
+    {
+     "src": "scores/15-1.webp",
+     "w": 1700,
+     "h": 2287,
+     "sec": 50
+    },
+    {
+     "src": "scores/15-2.webp",
+     "w": 1700,
+     "h": 1153,
+     "sec": 28
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "title": "Macht hoch die Tür",
+   "by": "Halle 1704 / F. Silcher",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/16-1.webp",
+     "w": 1700,
+     "h": 2550,
+     "sec": 60
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "title": "The First Noel",
+   "by": "Traditional",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/17-1.webp",
+     "w": 1700,
+     "h": 2429,
+     "sec": 60
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "title": "Bethlehem, du kleine Stadt",
+   "by": "Lewis H. Redner / Frank Colley",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/18-1.webp",
+     "w": 1700,
+     "h": 2523,
+     "sec": 50
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "title": "Uns ist ein Kindlein heut geborn",
+   "by": "J. S. Bach, BWV 414",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/19-1.webp",
+     "w": 1609,
+     "h": 2552,
+     "sec": 45
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "title": "Vom Himmel hoch, da komm ich her",
+   "by": "Lukas Osiander 1586",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/20-1.webp",
+     "w": 1683,
+     "h": 1300,
+     "sec": 28
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "title": "Vom Himmel hoch, da komm ich her (Bach)",
+   "by": "J. S. Bach, BWV 248/17",
+   "voices": "SATB",
+   "views": [
+    {
+     "src": "scores/21-1.webp",
+     "w": 1700,
+     "h": 1223,
+     "sec": 35
+    }
+   ]
+  },
+  {
+   "n": 22,
+   "title": "Nun komm, der Heiden Heiland",
+   "by": "Martin Luther 1524",
+   "voices": "Melodie",
+   "views": [
+    {
+     "src": "scores/22-1.webp",
+     "w": 1700,
+     "h": 2479,
+     "sec": 40
+    }
+   ]
+  },
+  {
+   "n": 23,
+   "title": "Lobt Gott, ihr Christen alle gleich (Melodie)",
+   "by": "Nikolaus Herman 1554",
+   "voices": "Melodie",
+   "views": [
+    {
+     "src": "scores/23-1.webp",
+     "w": 1700,
+     "h": 2505,
+     "sec": 40
+    }
+   ]
+  },
+  {
+   "n": 24,
+   "title": "Ich steh an deiner Krippen hier · Ehre sei Gott in der Höhe",
+   "by": "J. S. Bach 1736 / P. E. Ruppel",
+   "voices": "Melodie",
+   "views": [
+    {
+     "src": "scores/24-1.webp",
+     "w": 1700,
+     "h": 2242,
+     "sec": 40
+    },
+    {
+     "src": "scores/24-2.webp",
+     "w": 1700,
+     "h": 2305,
+     "sec": 45
+    }
+   ]
+  },
+  {
+   "n": 25,
+   "title": "Wißt ihr noch, wie es geschehen",
+   "by": "Christian Lahusen / Hermann Claudius",
+   "voices": "Melodie + Satz",
+   "views": [
+    {
+     "src": "scores/25-1.webp",
+     "w": 1700,
+     "h": 1259,
+     "sec": 40
+    }
+   ]
+  },
+  {
+   "n": 26,
+   "title": "Brich an, o schönes Morgenlicht",
+   "by": "J. S. Bach, Weihnachtsoratorium Nr. 12",
+   "voices": "SATB + Orchester",
+   "views": [
+    {
+     "src": "scores/26-1.webp",
+     "w": 1700,
+     "h": 1191,
+     "sec": 28
+    },
+    {
+     "src": "scores/26-2.webp",
+     "w": 1636,
+     "h": 2290,
+     "sec": 32
+    }
+   ]
+  },
+  {
+   "n": 27,
+   "title": "Wie soll ich dich empfangen (Choral)",
+   "by": "J. S. Bach, Weihnachtsoratorium Nr. 5",
+   "voices": "SATB + Orchester",
+   "views": [
+    {
+     "src": "scores/27-1.webp",
+     "w": 1678,
+     "h": 2252,
+     "sec": 50
+    },
+    {
+     "src": "scores/27-2.webp",
+     "w": 1700,
+     "h": 978,
+     "sec": 22
+    }
+   ]
+  },
+  {
+   "n": 28,
+   "title": "Ich will dich mit Fleiß bewahren",
+   "by": "J. S. Bach, Weihnachtsoratorium Nr. 33",
+   "voices": "SATB + Orchester",
+   "views": [
+    {
+     "src": "scores/28-1.webp",
+     "w": 1655,
+     "h": 1338,
+     "sec": 20
+    },
+    {
+     "src": "scores/28-2.webp",
+     "w": 1700,
+     "h": 2172,
+     "sec": 42
+    }
+   ]
+  },
+  {
+   "n": 29,
+   "title": "Ich steh an deiner Krippen hier (Schemelli)",
+   "by": "J. S. Bach 1736 / Paul Gerhardt",
+   "voices": "Melodie + Bass",
+   "views": [
+    {
+     "src": "scores/29-1.webp",
+     "w": 1486,
+     "h": 1287,
+     "sec": 45
+    }
+   ]
+  }
+ ]
+}

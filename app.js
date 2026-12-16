@@ -1,0 +1,284 @@
+/* Weihnachtslieder – Mitsing-Scroller
+ * Jede Notenseite hat eine geschätzte Singdauer (songs.json → views[].sec).
+ * Daraus entsteht eine Zeitleiste: Pixel pro Sekunde passen sich an die Seite an,
+ * dichte Chorsätze (viele Stimmen pro Takt) laufen also schneller durch als
+ * einstimmige Melodien. Die "Lesemarke" zeigt, wo man gerade sein sollte.
+ */
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const scroller = $('#scroller'), sheet = $('#sheet'), body = document.body;
+  const HEAD_SEC = 3;          // Pause zwischen zwei Liedern (Überschrift)
+  const HIDE_AFTER = 3000;     // ms bis die Bedienleiste verschwindet
+
+  // ---------- gespeicherte Einstellungen ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('wl.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('wl.' + k, JSON.stringify(v)); } catch { /* privat-Modus */ } },
+  };
+  const opt = {
+    base: store.get('base', 100), zoom: store.get('zoom', 100), anchor: store.get('anchor', 30),
+    marker: store.get('marker', true), stop: store.get('stop', false), night: store.get('night', false),
+  };
+  let songSpeed = store.get('songSpeed', {});   // Tempo je Lied in %, Schlüssel = Titel
+
+  // ---------- Zustand ----------
+  let songs = [], segs = [], songStart = [], total = 0;
+  let t = 0, playing = false, floor = 0, cur = 0;
+  let userScroll = false, userTimer = 0, lastSet = -1, floorHead = true, lastTs = 0, wakeLock = null;
+
+  // ---------- Laden ----------
+  fetch('songs.json').then((r) => r.json()).then((d) => { songs = d.songs; build(); })
+    .catch(() => { sheet.innerHTML = '<p style="padding:20vh 8%;font:20px Georgia">songs.json konnte nicht geladen werden. Die Seite muss über einen Webserver laufen.</p>'; });
+
+  function build() {
+    const frag = document.createDocumentFragment();
+    songs.forEach((s, i) => {
+      const sec = document.createElement('section');
+      sec.className = 'song'; sec.dataset.i = i;
+      sec.innerHTML = `<div class="song-head"><span class="no">${s.n}</span><div><h2></h2><small></small></div></div>`;
+      sec.querySelector('h2').textContent = s.title;
+      sec.querySelector('small').textContent = [s.by, s.voices].filter(Boolean).join(' · ');
+      s.views.forEach((v, k) => {
+        const img = new Image(v.w, v.h);
+        img.className = 'view'; img.alt = `${s.title} – Seite ${k + 1}`;
+        img.decoding = 'async';
+        img.loading = i < 2 ? 'eager' : 'lazy';
+        img.src = v.src;
+        sec.appendChild(img);
+      });
+      frag.appendChild(sec);
+    });
+    sheet.appendChild(frag);
+    $('#tail').textContent = 'Frohe Weihnachten ✶';
+    const h = parseInt(location.hash.slice(1), 10);
+    buildList(); applyOpts(); layout(); setCur(0);
+    if (h >= 1 && h <= songs.length) jump(h - 1, false);
+    requestAnimationFrame(tick);
+  }
+
+  // Zeitleiste aus der tatsächlichen Höhe der Elemente
+  function layout() {
+    segs = []; songStart = []; let acc = 0;
+    sheet.querySelectorAll('.song').forEach((sec, i) => {
+      songStart[i] = acc;
+      const f = 100 / speedOf(i);
+      const head = sec.querySelector('.song-head');
+      const els = [[head, HEAD_SEC]].concat([...sec.querySelectorAll('.view')].map((el, k) => [el, songs[i].views[k].sec * f]));
+      els.forEach(([el, dur], k) => {
+        const y0 = el.offsetTop;
+        // jedes Stück reicht bis zum Anfang des nächsten (Abstände inklusive)
+        const next = k + 1 < els.length ? els[k + 1][0].offsetTop : (sec.nextElementSibling ? sec.nextElementSibling.offsetTop : y0 + el.offsetHeight);
+        segs.push({ y0, y1: next, t0: acc, dur, song: i });
+        acc += dur;
+      });
+    });
+    total = acc;
+  }
+  const yAt = (tt) => {
+    for (const s of segs) if (tt < s.t0 + s.dur) return s.y0 + (s.y1 - s.y0) * Math.max(0, tt - s.t0) / s.dur;
+    const l = segs[segs.length - 1]; return l ? l.y1 : 0;
+  };
+  const tAt = (y) => {
+    for (const s of segs) if (y < s.y1) return s.t0 + s.dur * Math.max(0, (y - s.y0) / (s.y1 - s.y0));
+    return total;
+  };
+  const songAt = (tt) => { let i = 0; while (i + 1 < songStart.length && songStart[i + 1] <= tt) i++; return i; };
+  const anchorPx = () => scroller.clientHeight * opt.anchor / 100;
+  const speedOf = (i) => (songSpeed[songs[i]?.title] || 100) * opt.base / 100;
+
+  // ---------- Hauptschleife ----------
+  function tick(ts) {
+    const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0; lastTs = ts;
+    if (playing && !userScroll && segs.length) {
+      t += dt;
+      if (t >= total) { t = total; setPlaying(false); }
+      const i = songAt(t);
+      if (i !== cur) {
+        if (opt.stop && i > cur) { t = songStart[i]; floor = headY(i); floorHead = true; setPlaying(false); }
+        setCur(i);
+      }
+      setScroll(Math.max(floor, yAt(t) - anchorPx()));
+    }
+    requestAnimationFrame(tick);
+  }
+  function setScroll(y) {
+    lastSet = y;
+    if (Math.abs(scroller.scrollTop - y) >= 0.5) scroller.scrollTop = y;
+  }
+  function setCur(i) {
+    cur = i;
+    $('#nowNum').textContent = songs[i].n;
+    $('#nowTitle').textContent = songs[i].title;
+    $('#speedVal').textContent = (songSpeed[songs[i].title] || 100) + '%';
+    document.querySelectorAll('#list li').forEach((li, k) => li.classList.toggle('cur', k === i));
+    history.replaceState(null, '', '#' + songs[i].n);
+  }
+  function updateProgress() {
+    const i = cur, a = songStart[i], b = songStart[i + 1] ?? total;
+    $('#progress div').style.width = (b > a ? Math.min(100, Math.max(0, (t - a) / (b - a) * 100)) : 0) + '%';
+  }
+  setInterval(updateProgress, 250);
+
+  // ---------- Bedienung ----------
+  function setPlaying(p) {
+    playing = p; body.classList.toggle('playing', p);
+    if (p) { syncFromScroll(); lockWake(); poke(); } else { showUI(); releaseWake(); }
+  }
+  function jump(i, play = true) {
+    i = Math.max(0, Math.min(songs.length - 1, i));
+    t = songStart[i]; floor = headY(i); floorHead = true;
+    setCur(i); setScroll(floor);
+    if (play) setPlaying(true);
+  }
+  const headY = (i) => segs.find((s) => s.song === i).y0;
+  function syncFromScroll() {
+    // nach Hand-Scrollen: Zeit an die aktuelle Position anpassen
+    const top = scroller.scrollTop;
+    if (Math.abs(top - lastSet) < 2) return;          // haben wir selbst gesetzt
+    t = tAt(top + anchorPx()); floor = top; floorHead = false; lastSet = top;
+    setCur(songAt(t));
+  }
+  function changeSpeed(delta) {
+    const k = songs[cur].title;
+    const v = Math.max(30, Math.min(250, (songSpeed[k] || 100) + delta));
+    if (v === 100) delete songSpeed[k]; else songSpeed[k] = v;
+    store.set('songSpeed', songSpeed);
+    relayoutKeep(); setCur(cur); buildList(); poke();
+  }
+  function relayoutKeep() {
+    // Position halten, wenn sich Tempo/Größe ändert
+    const frac = segs.length ? (() => { const s = segs.find((x) => t < x.t0 + x.dur) || segs[segs.length - 1]; return [segs.indexOf(s), Math.min(1, (t - s.t0) / s.dur)]; })() : [0, 0];
+    layout();
+    const s = segs[frac[0]]; if (s) t = s.t0 + s.dur * frac[1];
+    floor = floorHead ? headY(cur) : Math.min(floor, yAt(t) - anchorPx());
+    setScroll(Math.max(floor, yAt(t) - anchorPx()));
+  }
+
+  $('#btnPlay').onclick = () => setPlaying(!playing);
+  $('#btnNext').onclick = () => { jump(cur + 1, playing || true); };
+  $('#btnPrev').onclick = () => {
+    // innerhalb eines Liedes erst an den Anfang, sonst zum vorigen
+    const inSong = t - songStart[cur] > HEAD_SEC + 2;
+    jump(inSong ? cur : cur - 1, playing);
+    poke();
+  };
+  $('#btnFaster').onclick = () => changeSpeed(+5);
+  $('#btnSlower').onclick = () => changeSpeed(-5);
+  $('#speedVal').onclick = () => changeSpeed(100 - (songSpeed[songs[cur].title] || 100));
+  $('#mini').onclick = (e) => { e.stopPropagation(); showUI(); poke(); };
+  $('#btnList').onclick = () => openDrawer(true);
+  $('#btnClose').onclick = () => openDrawer(false);
+  $('#scrim').onclick = () => openDrawer(false);
+
+  // Tippen auf die Noten blendet die Leiste ein/aus (pausiert nicht)
+  let tapStart = null;
+  scroller.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+  scroller.addEventListener('pointerup', (e) => {
+    if (!tapStart) return;
+    const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+    if (moved < 10 && Date.now() - tapStart.t < 350) {
+      if (body.classList.contains('hide-ui')) { showUI(); poke(); } else if (playing) hideUI();
+    }
+    tapStart = null;
+  });
+
+  // Hand-Scrollen erkennen
+  const startUser = () => { userScroll = true; clearTimeout(userTimer); };
+  const endUserSoon = () => { clearTimeout(userTimer); userTimer = setTimeout(() => { userScroll = false; syncFromScroll(); }, 700); };
+  scroller.addEventListener('touchstart', startUser, { passive: true });
+  scroller.addEventListener('touchend', endUserSoon, { passive: true });
+  scroller.addEventListener('wheel', () => { startUser(); endUserSoon(); }, { passive: true });
+  scroller.addEventListener('scroll', () => {
+    if (Math.abs(scroller.scrollTop - lastSet) < 2) return;
+    if (userScroll) endUserSoon();
+    else if (!playing) syncFromScroll();       // Scrollbalken, Tastatur o. ä.
+  }, { passive: true });
+
+  // Tastatur (für Bluetooth-Tastatur / Fußpedal)
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    const k = e.key;
+    if (k === ' ' || k === 'k') { e.preventDefault(); setPlaying(!playing); }
+    else if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); jump(cur + 1, true); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); jump(cur - 1, playing); }
+    else if (k === '+' || k === 'ArrowUp') { e.preventDefault(); changeSpeed(+5); }
+    else if (k === '-' || k === 'ArrowDown') { e.preventDefault(); changeSpeed(-5); }
+    else if (k === 'l') openDrawer(!body.classList.contains('drawer'));
+  });
+
+  // ---------- Leiste ein-/ausblenden ----------
+  let hideTimer = 0;
+  function poke() { clearTimeout(hideTimer); if (playing && !body.classList.contains('drawer')) hideTimer = setTimeout(hideUI, HIDE_AFTER); }
+  function showUI() { body.classList.remove('hide-ui'); }
+  function hideUI() { if (playing && !body.classList.contains('drawer')) body.classList.add('hide-ui'); }
+  ['#controls', '#topbar'].forEach((s) => $(s).addEventListener('pointerdown', poke));
+
+  // ---------- Verzeichnis ----------
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+  function buildList() {
+    const ol = $('#list'); ol.innerHTML = '';
+    songs.forEach((s, i) => {
+      const li = document.createElement('li');
+      const dur = s.views.reduce((a, v) => a + v.sec, 0) * 100 / speedOf(i);
+      li.innerHTML = `<button><span class="n">${s.n}</span><span class="t"></span><span class="d">${fmt(dur)}</span><span class="b"></span></button>`;
+      li.querySelector('.t').textContent = s.title;
+      li.querySelector('.b').textContent = s.by;
+      li.querySelector('button').onclick = () => { openDrawer(false); jump(i, true); };
+      if (i === cur) li.classList.add('cur');
+      ol.appendChild(li);
+    });
+  }
+  function openDrawer(o) {
+    body.classList.toggle('drawer', o);
+    if (o) {
+      showUI(); clearTimeout(hideTimer);
+      const li = $('#list li.cur'); if (li) li.scrollIntoView({ block: 'center' });
+    } else poke();
+  }
+  // Wischen nach links schließt das Verzeichnis
+  let sw = null;
+  $('#drawer').addEventListener('touchstart', (e) => { sw = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+  $('#drawer').addEventListener('touchmove', (e) => {
+    if (!sw) return;
+    const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+    if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.5) { openDrawer(false); sw = null; }
+  }, { passive: true });
+  // Wischen vom linken Rand öffnet es
+  let edge = null;
+  addEventListener('touchstart', (e) => { const x = e.touches[0].clientX; edge = x < 28 && !body.classList.contains('drawer') ? { x, y: e.touches[0].clientY } : null; }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (!edge) return;
+    const dx = e.touches[0].clientX - edge.x, dy = e.touches[0].clientY - edge.y;
+    if (dx > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { openDrawer(true); edge = null; }
+  }, { passive: true });
+
+  // ---------- Einstellungen ----------
+  function applyOpts() {
+    document.documentElement.style.setProperty('--sheet-w', opt.zoom + '%');
+    document.documentElement.style.setProperty('--anchor', opt.anchor + '%');
+    body.classList.toggle('no-marker', !opt.marker);
+    body.classList.toggle('night', opt.night);
+    $('#base').value = opt.base; $('#baseOut').textContent = opt.base + '%';
+    $('#zoom').value = opt.zoom; $('#zoomOut').textContent = opt.zoom + '%';
+    $('#anchor').value = opt.anchor; $('#anchorOut').textContent = opt.anchor + '%';
+    $('#optMarker').checked = opt.marker; $('#optStop').checked = opt.stop; $('#optNight').checked = opt.night;
+  }
+  const bindRange = (id, key, relayout) => $(id).addEventListener('input', (e) => {
+    opt[key] = +e.target.value; store.set(key, opt[key]); applyOpts();
+    if (relayout) { relayoutKeep(); buildList(); }
+  });
+  bindRange('#base', 'base', true); bindRange('#zoom', 'zoom', true); bindRange('#anchor', 'anchor', false);
+  const bindChk = (id, key) => $(id).addEventListener('change', (e) => { opt[key] = e.target.checked; store.set(key, opt[key]); applyOpts(); });
+  bindChk('#optMarker', 'marker'); bindChk('#optStop', 'stop'); bindChk('#optNight', 'night');
+
+  let rz = 0;
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(relayoutKeep, 150); });
+
+  // ---------- Bildschirm wach halten ----------
+  async function lockWake() {
+    try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch { /* nicht unterstützt */ }
+  }
+  function releaseWake() { try { wakeLock && wakeLock.release(); } catch { } wakeLock = null; }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && playing) lockWake(); });
+})();
