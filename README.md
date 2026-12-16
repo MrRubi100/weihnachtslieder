@@ -6,6 +6,7 @@ Eine statische Webseite für iPad und Browser. Sie zeigt die Notenblätter aus `
 
 - **Play/Pause**: große goldene Taste, Leertaste oder Tippen auf die kleine Taste unten rechts.
 - **Weiter/Zurück**: ⏭ / ⏮ oder die Pfeiltasten. ⏮ springt im Lied zuerst an den Anfang.
+- **Zoom**: mit zwei Fingern aufziehen (Pinch), mit den Lupen-Tasten in der Leiste oder am PC mit Strg + Mausrad. Ein Tipp auf die Prozentzahl passt die Breite wieder automatisch ein.
 - **Tempo**: − / + ändern das Tempo des aktuellen Lieds in 5-%-Schritten. Ein Tipp auf die Prozentzahl setzt es zurück. Das Tempo wird pro Lied im Browser gespeichert.
 - **Verzeichnis**: ☰ antippen oder vom linken Rand wischen. Ein Lied antippen startet es sofort. Zum Schließen nach links wischen.
 - Während der Wiedergabe blendet sich die Leiste nach 3 s aus. Ein Tipp auf die Noten holt sie zurück.

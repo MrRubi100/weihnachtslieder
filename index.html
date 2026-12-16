@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Weihnachtslieder</title>
 <meta name="theme-color" content="#1d2b24">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -40,6 +40,11 @@
     <button id="speedVal" class="val" aria-label="Tempo zurücksetzen">100%</button>
     <button id="btnFaster" class="ctl sm" aria-label="Schneller"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
   </div>
+  <div class="speed zoomgrp" aria-label="Notengröße">
+    <button id="btnZoomOut" class="ctl sm" aria-label="Kleiner"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></svg></button>
+    <button id="zoomVal" class="val" aria-label="Größe einpassen">100%</button>
+    <button id="btnZoomIn" class="ctl sm" aria-label="Größer"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+  </div>
 </nav>
 
 <button id="mini" aria-label="Steuerung zeigen">
@@ -59,7 +64,7 @@
     <label>Grundtempo <output id="baseOut">100%</output>
       <input id="base" type="range" min="40" max="200" step="5" value="100"></label>
     <label>Notenbreite <output id="zoomOut">100%</output>
-      <input id="zoom" type="range" min="50" max="100" step="5" value="100"></label>
+      <input id="zoom" type="range" min="30" max="250" step="5" value="100"></label>
     <label>Lesehöhe <output id="anchorOut">30%</output>
       <input id="anchor" type="range" min="10" max="60" step="5" value="30"></label>
     <label class="chk"><input id="optMarker" type="checkbox" checked> Lesemarke zeigen</label>

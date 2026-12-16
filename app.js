@@ -17,7 +17,7 @@
     set(k, v) { try { localStorage.setItem('wl.' + k, JSON.stringify(v)); } catch { /* privat-Modus */ } },
   };
   const opt = {
-    base: store.get('base', 100), zoom: store.get('zoom', 100), anchor: store.get('anchor', 30),
+    base: store.get('base', 100), zoom: store.get('zoom', 0),   // 0 = automatisch einpassen anchor: store.get('anchor', 30),
     marker: store.get('marker', true), stop: store.get('stop', false), night: store.get('night', false),
   };
   let songSpeed = store.get('songSpeed', {});   // Tempo je Lied in %, Schlüssel = Titel
@@ -255,12 +255,12 @@
 
   // ---------- Einstellungen ----------
   function applyOpts() {
-    document.documentElement.style.setProperty('--sheet-w', opt.zoom + '%');
+    applyZoom();
     document.documentElement.style.setProperty('--anchor', opt.anchor + '%');
     body.classList.toggle('no-marker', !opt.marker);
     body.classList.toggle('night', opt.night);
     $('#base').value = opt.base; $('#baseOut').textContent = opt.base + '%';
-    $('#zoom').value = opt.zoom; $('#zoomOut').textContent = opt.zoom + '%';
+    $('#zoom').value = zoomPct(); $('#zoomOut').textContent = zoomPct() + '%';
     $('#anchor').value = opt.anchor; $('#anchorOut').textContent = opt.anchor + '%';
     $('#optMarker').checked = opt.marker; $('#optStop').checked = opt.stop; $('#optNight').checked = opt.night;
   }
@@ -268,12 +268,62 @@
     opt[key] = +e.target.value; store.set(key, opt[key]); applyOpts();
     if (relayout) { relayoutKeep(); buildList(); }
   });
-  bindRange('#base', 'base', true); bindRange('#zoom', 'zoom', true); bindRange('#anchor', 'anchor', false);
+  bindRange('#base', 'base', true); bindRange('#anchor', 'anchor', false);
+  $('#zoom').addEventListener('input', (e) => setZoom(+e.target.value));
   const bindChk = (id, key) => $(id).addEventListener('change', (e) => { opt[key] = e.target.checked; store.set(key, opt[key]); applyOpts(); });
   bindChk('#optMarker', 'marker'); bindChk('#optStop', 'stop'); bindChk('#optNight', 'night');
 
   let rz = 0;
-  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(relayoutKeep, 150); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { applyZoom(); relayoutKeep(); }, 150); });
+
+  // ---------- Zoom (Notenbreite in % der Bildschirmbreite) ----------
+  // Automatisch: Querformat so, dass eine Seite nicht riesig wird; Hochformat volle Breite.
+  const fitPct = () => Math.min(100, Math.round(innerHeight * 1.12 / innerWidth * 100 / 5) * 5);
+  const zoomPct = () => opt.zoom || fitPct();
+  function applyZoom() {
+    sheet.style.width = Math.round(innerWidth * zoomPct() / 100) + 'px';
+    const zv = $('#zoomVal'); if (zv) zv.textContent = zoomPct() + '%';
+  }
+  // cx = Bildschirm-x, das beim Zoomen an seiner Stelle bleiben soll
+  function setZoom(pct, cx = innerWidth / 2, save = true) {
+    pct = Math.max(30, Math.min(250, Math.round(pct)));
+    const oldW = sheet.offsetWidth, oldLeft = sheet.offsetLeft;
+    const docX = scroller.scrollLeft + cx - oldLeft;           // Punkt auf dem Blatt
+    opt.zoom = pct;
+    if (save) store.set('zoom', pct);
+    applyZoom(); relayoutKeep();
+    const k = sheet.offsetWidth / oldW;
+    scroller.scrollLeft = Math.max(0, sheet.offsetLeft + docX * k - cx);
+    $('#zoom').value = pct; $('#zoomOut').textContent = pct + '%';
+  }
+  const stepZoom = (d) => setZoom(Math.round((zoomPct() + d) / 5) * 5);
+  $('#btnZoomIn').onclick = () => { stepZoom(+10); poke(); };
+  $('#btnZoomOut').onclick = () => { stepZoom(-10); poke(); };
+  $('#zoomVal').onclick = () => { opt.zoom = 0; store.set('zoom', 0); setZoom(fitPct(), innerWidth / 2, false); opt.zoom = 0; store.set('zoom', 0); poke(); };
+
+  // Pinch-to-Zoom mit zwei Fingern (ersetzt das Zoomen des Browsers)
+  let pinch = null, pinchRaf = 0;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  scroller.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) pinch = { d: dist(e.touches), z: zoomPct(), cx: (e.touches[0].clientX + e.touches[1].clientX) / 2 };
+  }, { passive: true });
+  scroller.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const z = pinch.z * dist(e.touches) / pinch.d;
+    cancelAnimationFrame(pinchRaf);
+    pinchRaf = requestAnimationFrame(() => setZoom(z, pinch ? pinch.cx : innerWidth / 2, false));
+  }, { passive: false });
+  scroller.addEventListener('touchend', (e) => {
+    if (pinch && e.touches.length < 2) { store.set('zoom', opt.zoom); pinch = null; tapStart = null; }
+  }, { passive: true });
+  // Safari-Gesten und Strg+Mausrad / Trackpad-Pinch am PC
+  ['gesturestart', 'gesturechange'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault()));
+  scroller.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    setZoom(zoomPct() * Math.exp(-e.deltaY / 300), e.clientX);
+  }, { passive: false });
 
   // ---------- Bildschirm wach halten ----------
   async function lockWake() {
