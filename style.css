@@ -37,6 +37,54 @@ svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width:
 .song-head h2 { margin: 0; font-weight: 600; font-size: clamp(22px, 3.6vw, 36px); line-height: 1.15; }
 .song-head small { display: block; font-family: -apple-system, system-ui, sans-serif; font-size: clamp(12px, 1.5vw, 15px); opacity: .6; margin-top: .3em; letter-spacing: .01em; }
 .view { display: block; width: 100%; height: auto; background: #fff; margin: 0 auto 1.2vh; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 6px 24px rgba(0,0,0,.05); }
+/* Notenzeilen-Ausschnitte */
+.clip { position: relative; overflow: hidden; width: 100%; background: #fff; margin: 0 auto .5vh; }
+.clip img, .tclip img { position: absolute; display: block; height: auto; max-width: none; }
+.clip .tag {
+  position: absolute; right: 8px; top: 6px; z-index: 1; pointer-events: none;
+  background: rgba(29,43,36,.78); color: #fff; font-size: clamp(11px, 1.4vw, 14px); font-weight: 600;
+  padding: 3px 10px; border-radius: 999px; letter-spacing: .01em;
+}
+.verse-head {
+  display: flex; align-items: center; gap: 14px; padding: 1.6vh 4% .8vh;
+  font: 600 clamp(16px, 2.2vw, 21px) Georgia, serif; color: var(--berry);
+}
+.verse-head::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .3; }
+
+/* aktuelle Strophe an der Lesemarke */
+#verseBadge {
+  position: fixed; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(var(--anchor) + 14px); z-index: 6;
+  pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  opacity: 0; transform: translateX(-10px); transition: opacity .3s, transform .3s;
+}
+#verseBadge.on { opacity: 1; transform: none; }
+#verseBadge b { background: var(--berry); color: #fff; font: 700 clamp(15px, 2vw, 20px) Georgia, serif; padding: 5px 12px; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+#verseBadge b:empty { display: none; }
+#verseBadge span { background: rgba(29,43,36,.85); color: #fff; font-size: 13px; padding: 3px 9px; border-radius: 8px; }
+#verseBadge span:empty { display: none; }
+
+/* Strophentext, der unter dem Lied steht, oben einblenden */
+#textPanel {
+  position: fixed; top: calc(var(--safe-t) + 56px); left: 50%; z-index: 8; pointer-events: none;
+  transform: translate(-50%, -16px); opacity: 0; transition: opacity .35s, transform .35s;
+  background: #fff; border-radius: 14px; padding: 10px 12px 12px; box-shadow: 0 10px 34px rgba(0,0,0,.22);
+  border: 2px solid var(--berry);
+}
+#textPanel.on { opacity: 1; transform: translate(-50%, 0); }
+#textPanel .tlabel { font: 700 14px Georgia, serif; color: var(--berry); margin: 0 0 6px 2px; }
+.tclip { position: relative; overflow: hidden; }
+body.night #textPanel { background: #1b2520; }
+body.night #textPanel .tclip, body.night .clip { filter: invert(.92) hue-rotate(180deg); }
+
+/* Strophenwahl im Verzeichnis */
+#list .verses { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 12px calc(2.4em + 32px); border-left: 4px solid transparent; }
+#list .verses .vl { font-size: 12px; opacity: .5; margin-right: 4px; }
+#list .chip {
+  min-width: 40px; height: 36px; padding: 0 10px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  border: 1.5px solid rgba(255,255,255,.28); color: rgba(255,255,255,.6);
+}
+#list .chip.on { background: var(--gold); border-color: var(--gold); color: var(--pine); }
+
 #tail { height: 100vh; display: grid; place-items: start center; padding-top: 10vh; font-family: Georgia, serif; font-size: 22px; opacity: .5; }
 
 /* Lesemarke */
@@ -117,16 +165,16 @@ body.drawer #scrim { opacity: 1; pointer-events: auto; }
 .dhead { display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 10px 22px; }
 .dhead h1 { margin: 0; font: 600 24px Georgia, serif; color: var(--gold); }
 #list { list-style: none; margin: 0; padding: 0 0 12px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
-#list li button {
+#list li .song-btn {
   width: 100%; text-align: left; display: grid; grid-template-columns: 2.4em 1fr auto; gap: 0 12px; align-items: center;
   padding: 13px 18px 13px 16px; min-height: 64px; border-left: 4px solid transparent;
 }
-#list li button:active { background: rgba(255,255,255,.07); }
+#list li .song-btn:active { background: rgba(255,255,255,.07); }
 #list .n { font-weight: 700; color: var(--gold); text-align: right; font-variant-numeric: tabular-nums; }
 #list .t { font-size: 17px; line-height: 1.25; }
 #list .b { grid-column: 2; font-size: 13px; opacity: .55; margin-top: 2px; }
 #list .d { grid-row: 1 / span 2; grid-column: 3; font-size: 13px; opacity: .5; font-variant-numeric: tabular-nums; }
-#list li.cur button { background: var(--pine-2); border-left-color: var(--gold); }
+#list li.cur .song-btn, #list li.cur .verses { background: var(--pine-2); border-left-color: var(--gold); }
 .settings { border-top: 1px solid rgba(255,255,255,.12); padding: 4px 20px 14px; }
 .settings summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
 .settings label { display: block; font-size: 15px; margin: 10px 0; }

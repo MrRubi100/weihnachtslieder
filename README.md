@@ -14,6 +14,17 @@ Eine statische Webseite für iPad und Browser. Sie zeigt die Notenblätter aus `
 - **Einstellungen** (unten im Verzeichnis): Grundtempo, Notenbreite, Höhe der Lesemarke, Nachtmodus und „nach jedem Lied anhalten“.
 - Auf dem iPad über *Teilen → Zum Home-Bildschirm* öffnen, dann läuft die Seite im Vollbild. Der Bildschirm bleibt beim Abspielen an (Wake Lock, ab iPadOS 16.4).
 
+## Strophen und Wiederholungen
+
+Jede Seite ist in einzelne Notenzeilen zerlegt. Pro Lied gibt es einen **Ablauf**, in dem die Zeilen in der Reihenfolge stehen, in der sie gesungen werden: Wiederholungen ausgeschrieben, jede Strophe einmal komplett. Man muss also nie zurückspringen.
+
+- Links an der Lesemarke steht die aktuelle Strophe, z. B. „Strophe 2“, und darunter, welche Textzeile unter den Noten gilt.
+- Stehen Strophen als Text unter dem Lied, laufen die Noten erneut durch, und der passende Strophentext wird oben eingeblendet.
+- **Welche Strophen gesungen werden**, stellt man im Verzeichnis unter jedem Lied ein, mit den Strophen-Chips. Die Auswahl wird gespeichert.
+- In den Einstellungen gibt es zusätzlich „Originalseiten“, dann werden die Seiten wie im PDF gezeigt.
+
+Die Zeilengrenzen (`sys`), die Textblöcke (`text`) und den Ablauf (`flow`) pflegt man in `songs.source.json`. Ein Eintrag wie `"1/2@3"` bedeutet: Seite 1, Notenzeile 2, gesungen wird die 3. Textzeile. Nach einer Änderung `python3 tools/build.py --data-only` ausführen.
+
 ## Wie das Tempo entsteht
 
 Jeder Notenausschnitt hat in `songs.source.json` eine geschätzte Singdauer für eine Strophe (`sec`). Sie wurde aus Taktzahl, Taktart und üblichem Tempo des Lieds geschätzt. Die Seite verteilt diese Zeit gleichmäßig über die Höhe des Ausschnitts. Daraus folgt:

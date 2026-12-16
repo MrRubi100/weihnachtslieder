@@ -9,6 +9,7 @@
   const $ = (s) => document.querySelector(s);
   const scroller = $('#scroller'), sheet = $('#sheet'), body = document.body;
   const HEAD_SEC = 3;          // Pause zwischen zwei Liedern (Überschrift)
+  const VERSE_SEC = 1.2;       // kurze Pause vor jeder Strophe
   const HIDE_AFTER = 3000;     // ms bis die Bedienleiste verschwindet
 
   // ---------- gespeicherte Einstellungen ----------
@@ -17,9 +18,11 @@
     set(k, v) { try { localStorage.setItem('wl.' + k, JSON.stringify(v)); } catch { /* privat-Modus */ } },
   };
   const opt = {
-    base: store.get('base', 100), zoom: store.get('zoom', 0),   // 0 = automatisch einpassen anchor: store.get('anchor', 30),
+    base: store.get('base', 100), zoom: store.get('zoom', 0) /* 0 = automatisch einpassen */, anchor: store.get('anchor', 30),
     marker: store.get('marker', true), stop: store.get('stop', false), night: store.get('night', false),
+    orig: store.get('orig', false),
   };
+  let verseSel = store.get('verses', {});       // gewählte Strophen je Lied, Schlüssel = Titel
   let songSpeed = store.get('songSpeed', {});   // Tempo je Lied in %, Schlüssel = Titel
 
   // ---------- Zustand ----------
@@ -32,29 +35,77 @@
     .catch(() => { sheet.innerHTML = '<p style="padding:20vh 8%;font:20px Georgia">songs.json konnte nicht geladen werden. Die Seite muss über einen Webserver laufen.</p>'; });
 
   function build() {
+    $('#tail').textContent = 'Frohe Weihnachten ✶';
+    const h = parseInt(location.hash.slice(1), 10);
+    renderSheet(); applyOpts(); layout(); buildList(); setCur(0);
+    if (h >= 1 && h <= songs.length) jump(h - 1, false);
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- Noten aufbauen ----------
+  const versesOf = (s) => {
+    const all = s.flow.map((f) => f.v), sel = verseSel[s.title];
+    const v = sel ? all.filter((x) => sel.includes(x)) : all;
+    return v.length ? v : all.slice(0, 1);
+  };
+  // Ausschnitt eines Notenbilds als Element (gleiches Bild, per CSS beschnitten)
+  function crop(v, y0, y1, x0 = 0, x1 = v.w, cls = 'clip') {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.style.aspectRatio = `${x1 - x0} / ${y1 - y0}`;
+    const img = new Image(v.w, v.h);
+    img.decoding = 'async'; img.alt = ''; img.src = v.src;
+    img.style.width = (v.w / (x1 - x0) * 100) + '%';
+    img.style.left = (-x0 / (x1 - x0) * 100) + '%';
+    img.style.top = (-y0 / (y1 - y0) * 100) + '%';
+    d.appendChild(img);
+    return d;
+  }
+  function renderSheet() {
+    sheet.textContent = '';
     const frag = document.createDocumentFragment();
     songs.forEach((s, i) => {
       const sec = document.createElement('section');
       sec.className = 'song'; sec.dataset.i = i;
-      sec.innerHTML = `<div class="song-head"><span class="no">${s.n}</span><div><h2></h2><small></small></div></div>`;
+      sec.innerHTML = `<div class="song-head part" data-dur="head"><span class="no">${s.n}</span><div><h2></h2><small></small></div></div>`;
       sec.querySelector('h2').textContent = s.title;
       sec.querySelector('small').textContent = [s.by, s.voices].filter(Boolean).join(' · ');
-      s.views.forEach((v, k) => {
-        const img = new Image(v.w, v.h);
-        img.className = 'view'; img.alt = `${s.title} – Seite ${k + 1}`;
-        img.decoding = 'async';
-        img.loading = i < 2 ? 'eager' : 'lazy';
-        img.src = v.src;
-        sec.appendChild(img);
-      });
+      if (opt.orig) {
+        s.views.forEach((v, k) => {
+          const img = new Image(v.w, v.h);
+          img.className = 'view part'; img.alt = `${s.title} – Seite ${k + 1}`;
+          img.decoding = 'async'; img.loading = i < 2 ? 'eager' : 'lazy'; img.src = v.src;
+          img._meta = { dur: v.sec };
+          sec.appendChild(img);
+        });
+      } else {
+        const chosen = versesOf(s), multi = s.flow.length > 1;
+        s.flow.filter((f) => chosen.includes(f.v)).forEach((f) => {
+          const label = f.title || (/^\d+$/.test(f.v) ? `Strophe ${f.v}` : f.v);
+          if (multi || f.title) {
+            const vh = document.createElement('div');
+            vh.className = 'verse-head part'; vh.textContent = label;
+            vh._meta = { dur: VERSE_SEC, verse: label };
+            sec.appendChild(vh);
+          }
+          f.items.forEach((it) => {
+            const v = s.views[it.view], [y0, y1] = v.sys[it.sys];
+            const sumH = v.sys.reduce((a, [p, q]) => a + q - p, 0);
+            const el = crop(v, y0, y1, 0, v.w, 'clip part');
+            const tag = [multi ? label : '', it.line && (multi || s.flow[0].items.some((x) => x.line > 1)) ? `${it.line}. Textzeile` : '',
+              f.text ? 'Text oben ↑' : '', it.hint || ''].filter(Boolean);
+            if (tag.length) {
+              const b = document.createElement('span'); b.className = 'tag'; b.textContent = tag.join(' · ');
+              el.appendChild(b);
+            }
+            el._meta = { dur: v.sec * (y1 - y0) / sumH, verse: multi ? label : '', line: it.line, hint: it.hint, text: f.text, song: s };
+            sec.appendChild(el);
+          });
+        });
+      }
       frag.appendChild(sec);
     });
     sheet.appendChild(frag);
-    $('#tail').textContent = 'Frohe Weihnachten ✶';
-    const h = parseInt(location.hash.slice(1), 10);
-    buildList(); applyOpts(); layout(); setCur(0);
-    if (h >= 1 && h <= songs.length) jump(h - 1, false);
-    requestAnimationFrame(tick);
   }
 
   // Zeitleiste aus der tatsächlichen Höhe der Elemente
@@ -63,17 +114,26 @@
     sheet.querySelectorAll('.song').forEach((sec, i) => {
       songStart[i] = acc;
       const f = 100 / speedOf(i);
-      const head = sec.querySelector('.song-head');
-      const els = [[head, HEAD_SEC]].concat([...sec.querySelectorAll('.view')].map((el, k) => [el, songs[i].views[k].sec * f]));
-      els.forEach(([el, dur], k) => {
+      const parts = [...sec.querySelectorAll('.part')];
+      parts.forEach((el, k) => {
         const y0 = el.offsetTop;
+        const dur = el.dataset.dur === 'head' ? HEAD_SEC : el.classList.contains('verse-head') ? VERSE_SEC : el._meta.dur * f;
         // jedes Stück reicht bis zum Anfang des nächsten (Abstände inklusive)
-        const next = k + 1 < els.length ? els[k + 1][0].offsetTop : (sec.nextElementSibling ? sec.nextElementSibling.offsetTop : y0 + el.offsetHeight);
-        segs.push({ y0, y1: next, t0: acc, dur, song: i });
+        const next = k + 1 < parts.length ? parts[k + 1].offsetTop : (sec.nextElementSibling ? sec.nextElementSibling.offsetTop : y0 + el.offsetHeight);
+        segs.push({ y0, y1: Math.max(next, y0 + 1), t0: acc, dur, song: i, meta: el._meta || null });
         acc += dur;
       });
     });
     total = acc;
+  }
+  // Neu aufbauen (Strophenwahl, Ansicht) und dabei im aktuellen Lied bleiben
+  function rerender() {
+    const i = cur, rel = t - (songStart[i] || 0);
+    renderSheet(); layout();
+    const end = (songStart[i + 1] ?? total) - 0.01;
+    t = Math.min(songStart[i] + rel, end);
+    floor = floorHead ? headY(i) : Math.min(floor, yAt(t) - anchorPx());
+    setScroll(Math.max(floor, yAt(t) - anchorPx()));
   }
   const yAt = (tt) => {
     for (const s of segs) if (tt < s.t0 + s.dur) return s.y0 + (s.y1 - s.y0) * Math.max(0, tt - s.t0) / s.dur;
@@ -100,7 +160,38 @@
       }
       setScroll(Math.max(floor, yAt(t) - anchorPx()));
     }
+    updateVerseUI();
     requestAnimationFrame(tick);
+  }
+  // ---------- Strophen-Anzeige + eingeblendeter Strophentext ----------
+  let shownSeg = null;
+  function segAt(tt) { for (const sg of segs) if (tt < sg.t0 + sg.dur) return sg; return segs[segs.length - 1]; }
+  function updateVerseUI() {
+    // nicht abspielend: Anzeige folgt der Lesemarke
+    const tt = playing && !userScroll ? t : tAt(scroller.scrollTop + anchorPx());
+    const sg = segAt(tt);
+    if (!sg || sg === shownSeg) return;
+    shownSeg = sg;
+    const m = sg.meta || {}, badge = $('#verseBadge'), panel = $('#textPanel');
+    const main = m.verse || '', sub = [m.line && main ? `${m.line}. Textzeile` : '', m.hint || ''].filter(Boolean).join(' · ');
+    badge.querySelector('b').textContent = main;
+    badge.querySelector('span').textContent = sub;
+    badge.classList.toggle('on', !!(main || sub) && !opt.orig);
+    const key = m.text ? `${sg.song}:${m.text.view}:${m.text.idx}` : '';
+    if (panel.dataset.key !== key) {
+      panel.dataset.key = key; panel.textContent = '';
+      if (m.text) {
+        const v = m.song.views[m.text.view], [y0, y1, x0, x1] = v.text[m.text.idx];
+        const c = crop(v, y0, y1, x0, x1, 'tclip');
+        // Platz bis knapp über die Lesemarke
+        const maxH = Math.max(70, anchorPx() - 56 - 60), maxW = Math.min(innerWidth * 0.92, 760);
+        const ar = (x1 - x0) / (y1 - y0);
+        c.style.width = Math.min(maxW, maxH * ar) + 'px';
+        const lab = document.createElement('div'); lab.className = 'tlabel'; lab.textContent = m.verse;
+        panel.append(lab, c);
+      }
+    }
+    panel.classList.toggle('on', !!m.text);
   }
   function setScroll(y) {
     lastSet = y;
@@ -220,14 +311,41 @@
     const ol = $('#list'); ol.innerHTML = '';
     songs.forEach((s, i) => {
       const li = document.createElement('li');
-      const dur = s.views.reduce((a, v) => a + v.sec, 0) * 100 / speedOf(i);
-      li.innerHTML = `<button><span class="n">${s.n}</span><span class="t"></span><span class="d">${fmt(dur)}</span><span class="b"></span></button>`;
+      li.innerHTML = `<button class="song-btn"><span class="n">${s.n}</span><span class="t"></span><span class="d">${fmt(songDur(i))}</span><span class="b"></span></button>`;
       li.querySelector('.t').textContent = s.title;
       li.querySelector('.b').textContent = s.by;
-      li.querySelector('button').onclick = () => { openDrawer(false); jump(i, true); };
+      li.querySelector('.song-btn').onclick = () => { openDrawer(false); jump(i, true); };
+      if (s.flow.length > 1) {
+        const row = document.createElement('div'); row.className = 'verses';
+        const chosen = versesOf(s);
+        row.innerHTML = '<span class="vl">Strophen</span>';
+        s.flow.forEach((f) => {
+          const c = document.createElement('button');
+          c.className = 'chip' + (chosen.includes(f.v) ? ' on' : '');
+          c.textContent = f.v;
+          c.onclick = (e) => {
+            e.stopPropagation();
+            const cur = new Set(versesOf(s));
+            cur.has(f.v) ? cur.delete(f.v) : cur.add(f.v);
+            if (!cur.size) return;
+            const all = s.flow.map((x) => x.v);
+            if (cur.size === all.length) delete verseSel[s.title]; else verseSel[s.title] = all.filter((x) => cur.has(x));
+            store.set('verses', verseSel);
+            rerender(); buildList();
+          };
+          row.appendChild(c);
+        });
+        li.appendChild(row);
+      }
       if (i === cur) li.classList.add('cur');
       ol.appendChild(li);
     });
+  }
+  // Dauer eines Lieds mit den gewählten Strophen
+  function songDur(i) {
+    let d = 0;
+    for (const sg of segs) if (sg.song === i) d += sg.dur;
+    return d || songs[i].views.reduce((a, v) => a + v.sec, 0);
   }
   function openDrawer(o) {
     body.classList.toggle('drawer', o);
@@ -262,7 +380,7 @@
     $('#base').value = opt.base; $('#baseOut').textContent = opt.base + '%';
     $('#zoom').value = zoomPct(); $('#zoomOut').textContent = zoomPct() + '%';
     $('#anchor').value = opt.anchor; $('#anchorOut').textContent = opt.anchor + '%';
-    $('#optMarker').checked = opt.marker; $('#optStop').checked = opt.stop; $('#optNight').checked = opt.night;
+    $('#optMarker').checked = opt.marker; $('#optStop').checked = opt.stop; $('#optNight').checked = opt.night; $('#optOrig').checked = opt.orig;
   }
   const bindRange = (id, key, relayout) => $(id).addEventListener('input', (e) => {
     opt[key] = +e.target.value; store.set(key, opt[key]); applyOpts();
@@ -272,6 +390,7 @@
   $('#zoom').addEventListener('input', (e) => setZoom(+e.target.value));
   const bindChk = (id, key) => $(id).addEventListener('change', (e) => { opt[key] = e.target.checked; store.set(key, opt[key]); applyOpts(); });
   bindChk('#optMarker', 'marker'); bindChk('#optStop', 'stop'); bindChk('#optNight', 'night');
+  $('#optOrig').addEventListener('change', (e) => { opt.orig = e.target.checked; store.set('orig', opt.orig); rerender(); buildList(); });
 
   let rz = 0;
   addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { applyZoom(); relayoutKeep(); }, 150); });
