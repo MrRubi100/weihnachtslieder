@@ -36,7 +36,8 @@
   let userScroll = false, userTimer = 0, lastSet = -1, lastTs = 0, wakeLock = null;
 
   // ---------- Laden ----------
-  fetch('songs.json').then((r) => r.json()).then((d) => { songs = d.songs; build(); })
+  let builtin = [];
+  fetch('songs.json').then((r) => r.json()).then(async (d) => { builtin = d.songs; songs = builtin.concat(await fetchUploads()); build(); })
     .catch(() => { sheet.innerHTML = '<p style="padding:20vh 8%;font:20px Georgia">songs.json konnte nicht geladen werden. Die Seite muss über einen Webserver laufen.</p>'; });
 
   function build() {
@@ -47,9 +48,51 @@
     requestAnimationFrame(tick);
   }
 
+  // ---------- Eigene (hochgeladene) Lieder ----------
+  async function fetchUploads() {
+    try {
+      const r = await fetch('api/api.php?action=list', { cache: 'no-store' });
+      if (!r.ok) return [];
+      const d = await r.json();
+      return (d.songs || []).filter((u) => u.views && u.views.length).map((u, k) => fromUpload(u, builtin.length + k + 1));
+    } catch { return []; }                    // statisches Hosting ohne PHP: einfach keine eigenen Lieder
+  }
+  // Upload-Format → internes Format (Zeilen in Pixeln, Ablauf aus "plan")
+  function fromUpload(u, n) {
+    const views = u.views.map((v) => ({
+      src: v.src, w: v.w, h: v.h, sec: 60, text: [],
+      sys: (v.sys && v.sys.length ? v.sys : [[0, 1]]).map(([a, b]) => [Math.round(a * v.h), Math.round(b * v.h)]),
+    }));
+    const lines = [];
+    views.forEach((v, vi) => v.sys.forEach((_, k) => lines.push({ view: vi, sys: k })));
+    const p = u.plan || {};
+    const pick = (nums) => nums.map((x) => lines[x - 1]).filter(Boolean);
+    const seq = p.seq && p.seq.length ? pick(p.seq) : lines;
+    const refrain = pick(p.refrain || []);
+    const nv = Math.max(1, p.verses || 1);
+    const flow = [];
+    for (let k = 1; k <= nv; k++) {
+      const items = seq.map((l) => ({ ...l, ...(nv > 1 ? { line: k } : {}) }));
+      refrain.forEach((l) => items.push({ ...l, hint: 'Refrain' }));
+      flow.push({ v: String(k), items });
+    }
+    return { n, id: u.id, title: u.title, by: u.by || '', voices: 'eigene Noten', speed: u.speed || 100, views, flow, raw: u };
+  }
+  // vom Editor aufgerufen: neu laden und zum Lied springen
+  window.WL = {
+    async reload(focusId) {
+      songs = builtin.concat(await fetchUploads());
+      renderSheet(); layout(); buildList();
+      const i = focusId ? songs.findIndex((s) => s.id === focusId) : -1;
+      jump(i >= 0 ? i : Math.min(cur, songs.length - 1), false);
+    },
+    pause() { if (playing) setPlaying(false); },
+  };
+
   // ---------- Noten aufbauen ----------
+  const keyOf = (s) => s.id ? 'u:' + s.id : s.title;     // Speicher-Schlüssel je Lied
   const versesOf = (s) => {
-    const all = s.flow.map((f) => f.v), sel = verseSel[s.title];
+    const all = s.flow.map((f) => f.v), sel = verseSel[keyOf(s)];
     const v = sel ? all.filter((x) => sel.includes(x)) : all;
     return v.length ? v : all.slice(0, 1);
   };
@@ -124,7 +167,7 @@
       // empfohlenes Tempo: Notenhöhe (in Notenbreiten) / geschätzte Singdauer
       let H = 0, D = 0;
       parts.forEach((el) => { if (el._meta && !el.classList.contains('verse-head')) { H += el.offsetHeight / W; D += el._meta.dur; } });
-      rec[i] = D ? Math.max(SP_MIN, Math.min(SP_MAX, Math.round(H / D / REF * 100 / 5) * 5)) : 100;
+      rec[i] = songs[i].speed || (D ? Math.max(SP_MIN, Math.min(SP_MAX, Math.round(H / D / REF * 100 / 5) * 5)) : 100);
       const v = pctOf(i) / 100 * REF * W;                 // px pro Sekunde
       parts.forEach((el, k) => {
         const kind = el.dataset.dur === 'head' ? 'head' : el.classList.contains('verse-head') ? 'verse' : 'music';
@@ -155,7 +198,7 @@
   };
   const songAt = (tt) => { let i = 0; while (i + 1 < songStart.length && songStart[i + 1] <= tt) i++; return i; };
   const anchorPx = () => scroller.clientHeight * opt.anchor / 100;
-  const pctOf = (i) => songSpeed[songs[i]?.title] || rec[i] || 100;
+  const pctOf = (i) => (songs[i] && songSpeed[keyOf(songs[i])]) || rec[i] || 100;
 
   // ---------- Hauptschleife ----------
   function tick(ts) {
@@ -266,14 +309,14 @@
   }
   function setSpeed(v) {
     v = Math.max(SP_MIN, Math.min(SP_MAX, Math.round(v / 5) * 5));
-    const k = songs[cur].title, r = rec[cur];
+    const k = keyOf(songs[cur]), r = rec[cur];
     if (v === curSpeed()) { showSpeed(); return; }
     if (v === r) delete songSpeed[k]; else songSpeed[k] = v;
     store.set('speedAbs', songSpeed);
     relayoutKeep(); showSpeed();
   }
   const changeSpeed = (d) => { setSpeed(curSpeed() + d); listDirty = true; };
-  const resetSpeed = () => { delete songSpeed[songs[cur].title]; store.set('speedAbs', songSpeed); relayoutKeep(); showSpeed(); listDirty = true; };
+  const resetSpeed = () => { delete songSpeed[keyOf(songs[cur])]; store.set('speedAbs', songSpeed); relayoutKeep(); showSpeed(); listDirty = true; };
   let listDirty = false;
   function relayoutKeep() {
     // Position halten, wenn sich Tempo/Größe ändert
@@ -378,6 +421,12 @@
       li.querySelector('.t').textContent = s.title;
       li.querySelector('.b').textContent = s.by;
       li.querySelector('.song-btn').onclick = () => { openDrawer(false); jump(i, true); };
+      if (s.id) {
+        if (!songs[i - 1]?.id) { const h = document.createElement('li'); h.className = 'sect'; h.textContent = 'Eigene Lieder'; ol.appendChild(h); }
+        const e = document.createElement('button'); e.className = 'edit'; e.setAttribute('aria-label', 'Bearbeiten'); e.textContent = '✎';
+        e.onclick = (ev) => { ev.stopPropagation(); openDrawer(false); window.WLEditor && WLEditor.open(s.raw); };
+        li.appendChild(e); li.classList.add('own');
+      }
       if (s.flow.length > 1) {
         const row = document.createElement('div'); row.className = 'verses';
         const chosen = versesOf(s);
@@ -392,7 +441,7 @@
             cur.has(f.v) ? cur.delete(f.v) : cur.add(f.v);
             if (!cur.size) return;
             const all = s.flow.map((x) => x.v);
-            if (cur.size === all.length) delete verseSel[s.title]; else verseSel[s.title] = all.filter((x) => cur.has(x));
+            if (cur.size === all.length) delete verseSel[keyOf(s)]; else verseSel[keyOf(s)] = all.filter((x) => cur.has(x));
             store.set('verses', verseSel);
             rerender(); buildList();
           };

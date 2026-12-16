@@ -49,15 +49,41 @@ Die Schätzungen lassen sich in `songs.source.json` ändern. Danach muss der Bui
 | `songs.source.json` | von Hand gepflegt: welche PDF-Seite, Drehung und Ausschnitt zu welchem Lied gehört |
 | `tools/build.py` | erzeugt `scores/` und `songs.json` aus dem PDF |
 
-## Hochladen
+## Eigene Noten hochladen
 
-Den ganzen Ordner (außer `tools/` und `songs.source.json`, die stören aber nicht) auf den Webserver kopieren. Fertig. Es gibt kein Backend.
+Im Verzeichnis unten gibt es **„＋ Eigene Noten hochladen“**:
 
-Lokal testen:
+1. Eine PDF-Datei oder ein oder mehrere Fotos wählen (auf dem iPad auch direkt mit der Kamera). Die Reihenfolge stellt man mit ◀ ▶ ein, ✕ entfernt eine Seite.
+2. Titel, optional Komponist und Tempo eintragen, Passwort eingeben, **Hochladen**.
+3. Das Lied erscheint im Verzeichnis unter „Eigene Lieder“ und läuft einfach durch.
+4. Optional über ✎ → **Wiederholungen & Strophen**:
+   - Mit einem Tipp auf die Seite setzt man Trennlinien zwischen den Notenzeilen. Die Zeilen werden über alle Seiten durchnummeriert.
+   - Reihenfolge der Zeilen eingeben, z. B. `1 1 2 3`. Eine doppelte Nummer bedeutet eine Wiederholung.
+   - Anzahl der Strophen: Der Ablauf läuft so oft durch, mit Anzeige „Strophe 2 · 2. Textzeile“.
+   - Optional Refrain-Zeilen, die nach jeder Strophe kommen.
+
+PDFs werden im Browser mit pdf.js (`vendor/pdfjs`) in Seitenbilder umgewandelt, Fotos werden verkleinert. Der Server speichert nur Bilder (`data/uploads/…`) und eine Liste (`data/uploads.json`).
+
+## Auf den Server (z. B. spielegge.de/klavierkaraoke)
+
+1. Den Repo-Inhalt in den Unterordner kopieren. Alle Pfade sind relativ, jeder Ordnername funktioniert.
+2. Für Uploads braucht der Server **PHP 7.4 oder neuer**. Passwort festlegen in einer neuen Datei `api/config.local.php`:
+   ```php
+   <?php
+   const UPLOAD_PASSWORD = 'dein-geheimes-passwort';
+   ```
+   Diese Datei ist nicht im Git-Repo. Ohne sie ist Hochladen gesperrt, Ansehen geht trotzdem.
+3. Der Webserver muss im Projektordner den Unterordner `data/` anlegen und beschreiben dürfen. Beim ersten Upload legt `api/api.php` ihn an, zusammen mit einer `.htaccess`, die dort jede Code-Ausführung verbietet.
+4. Bei großen Fotos eventuell `upload_max_filesize` erhöhen. Die Bilder werden vorher auf etwa 1 MB verkleinert, normalerweise reicht der Standard.
+5. Bei einem Update nur die Programmdateien ersetzen, `data/` und `api/config.local.php` nicht überschreiben.
+
+Lokal testen mit Uploads:
 
 ```bash
-python3 -m http.server 8000   # dann http://localhost:8000 öffnen
+php -S localhost:8000   # dann http://localhost:8000 öffnen
 ```
+
+Ohne PHP (`python3 -m http.server`) läuft alles außer dem Hochladen.
 
 ## Neu bauen
 

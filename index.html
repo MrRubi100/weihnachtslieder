@@ -63,6 +63,7 @@
     <button id="btnClose" class="ctl sm" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <ol id="list"></ol>
+  <button id="btnUpload" class="upload-btn">＋ Eigene Noten hochladen (PDF oder Fotos)</button>
   <details class="settings">
     <summary>Einstellungen</summary>
     <label>Notenbreite <output id="zoomOut">100%</output>
@@ -76,6 +77,50 @@
   </details>
 </aside>
 
+<!-- Editor für eigene Noten -->
+<div id="editor" hidden>
+  <div class="ed-box">
+    <header class="ed-head">
+      <h2 id="edTitle">Eigene Noten</h2>
+      <button id="edClose" class="sbtn" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="ed-body">
+      <div class="ed-grid">
+        <label>Titel<input id="edName" type="text" maxlength="160" placeholder="z. B. Leise rieselt der Schnee"></label>
+        <label>Komponist / Info<input id="edBy" type="text" maxlength="160" placeholder="optional"></label>
+        <label>Tempo <output id="edSpeedOut">100%</output><input id="edSpeed" type="range" min="25" max="400" step="5" value="100"></label>
+        <label id="edPwRow">Passwort<input id="edPw" type="password" autocomplete="current-password"></label>
+      </div>
+
+      <h3>Seiten <small>in der richtigen Reihenfolge</small></h3>
+      <div id="edPages" class="ed-pages"></div>
+      <label class="ed-add">＋ PDF oder Fotos hinzufügen
+        <input id="edFiles" type="file" accept="application/pdf,image/*" multiple hidden>
+      </label>
+
+      <details id="edPlanBox">
+        <summary>Wiederholungen &amp; Strophen <small>(optional)</small></summary>
+        <p class="ed-help"><b>1. Zeilen markieren:</b> Tippe auf eine Seite, um dort eine Trennlinie zwischen zwei Notenzeilen zu setzen. Tippen auf eine Linie entfernt sie. Die Zeilen werden über alle Seiten durchnummeriert.</p>
+        <div id="edCuts" class="ed-cuts"></div>
+        <p class="ed-help"><b>2. Ablauf festlegen:</b> Gib die Reihenfolge der Zeilen ein, Wiederholungen schreibst du einfach doppelt. Bei mehreren Strophen läuft der Ablauf so oft durch, und angezeigt wird jeweils „Strophe 2 · 2. Textzeile“ usw.</p>
+        <div class="ed-grid">
+          <label>Reihenfolge der Zeilen<input id="edSeq" type="text" inputmode="numeric" placeholder="leer = alle der Reihe nach, z. B. 1 1 2 3"></label>
+          <label>Anzahl Strophen<input id="edVerses" type="number" min="1" max="20" value="1"></label>
+          <label>Refrain nach jeder Strophe<input id="edRefrain" type="text" inputmode="numeric" placeholder="z. B. 4 5 (leer = kein Refrain)"></label>
+        </div>
+      </details>
+      <p id="edMsg" class="ed-msg" aria-live="polite"></p>
+    </div>
+    <footer class="ed-foot">
+      <button id="edDelete" class="ed-btn danger" hidden>Löschen</button>
+      <span class="sp"></span>
+      <button id="edCancel" class="ed-btn">Abbrechen</button>
+      <button id="edSave" class="ed-btn primary">Hochladen</button>
+    </footer>
+  </div>
+</div>
+
 <script src="app.js"></script>
+<script src="editor.js"></script>
 </body>
 </html>
