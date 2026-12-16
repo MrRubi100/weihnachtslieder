@@ -4,15 +4,19 @@ Eine statische Webseite für iPad und Browser. Sie zeigt die Notenblätter aus `
 
 ## Bedienung
 
-- **Play/Pause**: große goldene Taste, Leertaste oder Tippen auf die kleine Taste unten rechts.
-- **Weiter/Zurück**: ⏭ / ⏮ oder die Pfeiltasten. ⏮ springt im Lied zuerst an den Anfang.
-- **Zoom**: mit zwei Fingern aufziehen (Pinch), mit den Lupen-Tasten in der Leiste oder am PC mit Strg + Mausrad. Ein Tipp auf die Prozentzahl passt die Breite wieder automatisch ein.
-- **Tempo**: − / + ändern das Tempo des aktuellen Lieds in 5-%-Schritten. Ein Tipp auf die Prozentzahl setzt es zurück. Das Tempo wird pro Lied im Browser gespeichert.
-- **Verzeichnis**: ☰ antippen oder vom linken Rand wischen. Ein Lied antippen startet es sofort. Zum Schließen nach links wischen.
-- Während der Wiedergabe blendet sich die Leiste nach 3 s aus. Ein Tipp auf die Noten holt sie zurück.
+| Was | Wie |
+|---|---|
+| Start / Pause | große goldene Taste unten rechts (oder Leertaste). Es geht sofort los, mit kurzem, weichem Anlauf |
+| Nächstes Lied | **Doppeltipp auf die rechte Bildschirmhälfte** (oder Pfeil →) |
+| Voriges Lied | **Doppeltipp auf die linke Hälfte** (oder Pfeil ←). Mitten im Lied springt der erste Doppeltipp an den Liedanfang |
+| Verzeichnis | Taste unten links oder vom linken Rand wischen. Ein Lied antippen startet es sofort |
+| Tempo | Regler rechts in der Mitte: ziehen, oder oben − / unten + antippen. Das Tempo gilt pro Lied und wird gespeichert |
+| Zoom | oben rechts − / +, mit zwei Fingern (Pinch) oder Strg + Mausrad. Ein Tipp auf die Prozentzahl passt die Breite wieder ein |
+
+- Beim Abspielen werden die Bedienelemente gedimmt. Bei Berührung sind sie kurz wieder voll sichtbar.
 - Mit dem Finger scrollen ist jederzeit möglich. Danach läuft die Wiedergabe an der neuen Stelle weiter.
-- **Einstellungen** (unten im Verzeichnis): Grundtempo, Notenbreite, Höhe der Lesemarke, Nachtmodus und „nach jedem Lied anhalten“.
-- Auf dem iPad über *Teilen → Zum Home-Bildschirm* öffnen, dann läuft die Seite im Vollbild. Der Bildschirm bleibt beim Abspielen an (Wake Lock, ab iPadOS 16.4).
+- **Einstellungen** (unten im Verzeichnis): Grundtempo, Notenbreite, Höhe der Lesemarke, Nachtmodus, „nach jedem Lied anhalten“ und Originalseiten.
+- Auf dem iPad über *Teilen → Zum Home-Bildschirm* öffnen, dann läuft die Seite im Vollbild. Der Bildschirm bleibt beim Abspielen an.
 
 ## Strophen und Wiederholungen
 
