@@ -38,12 +38,13 @@
 
 <div id="speedCtl" class="ui" aria-label="Tempo dieses Lieds">
   <button id="btnSlower" class="sbtn" aria-label="Langsamer"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
-  <div id="speedTrack" role="slider" aria-label="Tempo" aria-valuemin="40" aria-valuemax="250" aria-valuenow="100" tabindex="0">
+  <div id="speedTrack" role="slider" aria-label="Tempo" aria-valuemin="25" aria-valuemax="400" aria-valuenow="100" tabindex="0">
     <div id="speedMid"></div>
+    <div id="speedRec" title="empfohlenes Tempo"></div>
     <div id="speedThumb"><span id="speedVal">100%</span></div>
   </div>
   <button id="btnFaster" class="sbtn" aria-label="Schneller"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
-  <div class="slabel">Tempo</div>
+  <button id="btnReset" aria-label="Empfohlenes Tempo für dieses Lied">↺ 100%</button>
 </div>
 
 <div id="zoomCtl" class="ui" aria-label="Notengröße">
@@ -64,8 +65,6 @@
   <ol id="list"></ol>
   <details class="settings">
     <summary>Einstellungen</summary>
-    <label>Grundtempo <output id="baseOut">100%</output>
-      <input id="base" type="range" min="40" max="200" step="5" value="100"></label>
     <label>Notenbreite <output id="zoomOut">100%</output>
       <input id="zoom" type="range" min="30" max="250" step="5" value="100"></label>
     <label>Lesehöhe <output id="anchorOut">30%</output>

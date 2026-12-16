@@ -8,9 +8,13 @@
   'use strict';
   const $ = (s) => document.querySelector(s);
   const scroller = $('#scroller'), sheet = $('#sheet'), body = document.body;
-  const HEAD_SEC = 3;          // Pause zwischen zwei Liedern (Überschrift)
-  const VERSE_SEC = 1.2;       // kurze Pause vor jeder Strophe
+  const HEAD_SEC = 2.5;        // Überschrift zwischen zwei Liedern zügig durchlaufen
+  const VERSE_SEC = 1.2;       // kurze Zwischenzeile vor jeder Strophe
+  const REF = 0.0234;          // 100 % = 0,0234 Notenbreiten pro Sekunde (überall gleich schnell)
+  const SLOW_SEC = 1.6;        // vor einem neuen Lied abbremsen …
+  const HOLD_MS = 2000;        // … kurz anhalten und dann weiter
   const RAMP_MS = 1500;        // weicher Anlauf nach Play
+  const SP_MIN = 25, SP_MAX = 400; // Tempo-Regler, logarithmisch, 100 % in der Mitte
 
   // ---------- gespeicherte Einstellungen ----------
   const store = {
@@ -18,16 +22,17 @@
     set(k, v) { try { localStorage.setItem('wl.' + k, JSON.stringify(v)); } catch { /* privat-Modus */ } },
   };
   const opt = {
-    base: store.get('base', 100), zoom: store.get('zoom', 0) /* 0 = automatisch einpassen */, anchor: store.get('anchor', 30),
+    zoom: store.get('zoom', 0) /* 0 = automatisch einpassen */, anchor: store.get('anchor', 30),
     marker: store.get('marker', true), stop: store.get('stop', false), night: store.get('night', false),
     orig: store.get('orig', false),
   };
   let verseSel = store.get('verses', {});       // gewählte Strophen je Lied, Schlüssel = Titel
-  let songSpeed = store.get('songSpeed', {});   // Tempo je Lied in %, Schlüssel = Titel
+  let songSpeed = store.get('speedAbs', {});    // vom Nutzer gewähltes Tempo je Lied in %, Schlüssel = Titel
+  let rec = [];                                  // empfohlenes Tempo je Lied in % (aus den Schätzungen)
 
   // ---------- Zustand ----------
   let songs = [], segs = [], songStart = [], total = 0;
-  let t = 0, playing = false, cur = 0, rampStart = 0;
+  let t = 0, playing = false, cur = 0, rampStart = 0, holdUntil = 0;
   let userScroll = false, userTimer = 0, lastSet = -1, lastTs = 0, wakeLock = null;
 
   // ---------- Laden ----------
@@ -108,21 +113,26 @@
     sheet.appendChild(frag);
   }
 
-  // Zeitleiste aus der tatsächlichen Höhe der Elemente
+  // Zeitleiste aus der tatsächlichen Höhe der Elemente.
+  // Innerhalb eines Lieds läuft alles mit derselben Geschwindigkeit (px/s aus dem Prozentwert).
   function layout() {
-    segs = []; songStart = []; let acc = 0;
+    segs = []; songStart = []; let acc = 0, prevEnd = null;
+    const W = sheet.clientWidth || innerWidth;
     sheet.querySelectorAll('.song').forEach((sec, i) => {
       songStart[i] = acc;
-      const f = 100 / speedOf(i);
       const parts = [...sec.querySelectorAll('.part')];
+      // empfohlenes Tempo: Notenhöhe (in Notenbreiten) / geschätzte Singdauer
+      let H = 0, D = 0;
+      parts.forEach((el) => { if (el._meta && !el.classList.contains('verse-head')) { H += el.offsetHeight / W; D += el._meta.dur; } });
+      rec[i] = D ? Math.max(SP_MIN, Math.min(SP_MAX, Math.round(H / D / REF * 100 / 5) * 5)) : 100;
+      const v = pctOf(i) / 100 * REF * W;                 // px pro Sekunde
       parts.forEach((el, k) => {
-        const y0 = el.offsetTop;
-        const dur = el.dataset.dur === 'head' ? HEAD_SEC : el.classList.contains('verse-head') ? VERSE_SEC : el._meta.dur * f;
-        // jedes Stück reicht bis zum Anfang des nächsten (Abstände inklusive)
-        const next = k + 1 < parts.length ? parts[k + 1].offsetTop : (sec.nextElementSibling ? sec.nextElementSibling.offsetTop : y0 + el.offsetHeight);
         const kind = el.dataset.dur === 'head' ? 'head' : el.classList.contains('verse-head') ? 'verse' : 'music';
-        segs.push({ y0, y1: Math.max(next, y0 + 1), t0: acc, dur, song: i, kind, meta: el._meta || null });
-        acc += dur;
+        const y0 = prevEnd ?? el.offsetTop;               // lückenlos: Abstand vor dem Lied gehört zur Überschrift
+        const y1 = k + 1 < parts.length ? parts[k + 1].offsetTop : el.offsetTop + el.offsetHeight;
+        const dur = kind === 'head' ? HEAD_SEC : kind === 'verse' ? VERSE_SEC : Math.max(0.05, (y1 - y0) / v);
+        segs.push({ y0, y1: Math.max(y1, y0 + 1), t0: acc, dur, song: i, kind, meta: el._meta || null });
+        acc += dur; prevEnd = Math.max(y1, y0 + 1);
       });
     });
     total = acc;
@@ -145,21 +155,25 @@
   };
   const songAt = (tt) => { let i = 0; while (i + 1 < songStart.length && songStart[i + 1] <= tt) i++; return i; };
   const anchorPx = () => scroller.clientHeight * opt.anchor / 100;
-  const speedOf = (i) => (songSpeed[songs[i]?.title] || 100) * opt.base / 100;
+  const pctOf = (i) => songSpeed[songs[i]?.title] || rec[i] || 100;
 
   // ---------- Hauptschleife ----------
   function tick(ts) {
     const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0; lastTs = ts;
     if (playing && !userScroll && segs.length) {
       // weicher Anlauf: sofort Bewegung, nach RAMP_MS volles Tempo
-      const r = Math.min(1, (ts - rampStart) / RAMP_MS), rate = 0.25 + 0.75 * r * r * (3 - 2 * r);
+      const r = Math.max(0, Math.min(1, (ts - rampStart) / RAMP_MS));
+      let rate = ts < holdUntil ? 0 : 0.2 + 0.8 * r * r * (3 - 2 * r);
+      // vor dem nächsten Lied abbremsen, anhalten, dann weich weiter
+      const stop = cur + 1 < songs.length ? musicT(cur + 1) : Infinity;
+      if (stop - t < SLOW_SEC) rate *= Math.max(0.12, (stop - t) / SLOW_SEC);
       t += dt * rate;
-      if (t >= total) { t = total; setPlaying(false); }
-      const i = songAt(t);
-      if (i !== cur) {
-        if (opt.stop && i > cur) { t = musicT(i); setPlaying(false); }
-        setCur(i);
+      if (t >= stop) {
+        t = stop; setCur(cur + 1);
+        if (opt.stop) setPlaying(false);
+        else { holdUntil = ts + HOLD_MS; rampStart = holdUntil; }
       }
+      if (t >= total) { t = total; setPlaying(false); }
       setScroll(yAt(t) - anchorPx());
     }
     updateVerseUI();
@@ -225,7 +239,7 @@
   // Springen: erste Notenzeile steht sofort auf der Lesemarke, es geht ohne Wartezeit los
   function jump(i, play = true) {
     i = Math.max(0, Math.min(songs.length - 1, i));
-    t = musicT(i);
+    t = musicT(i); holdUntil = 0;
     setCur(i); setScroll(yAt(t) - anchorPx());
     if (play) setPlaying(true); else if (playing) rampStart = performance.now();
   }
@@ -236,27 +250,30 @@
     t = tAt(top + anchorPx()); lastSet = top;
     setCur(songAt(t));
   }
-  // ---------- Tempo (je Lied) ----------
-  const SP_MIN = 40, SP_MAX = 250;                     // logarithmisch, 100 % in der Mitte
+  // ---------- Tempo (je Lied, absolut: 100 % ist bei jedem Lied gleich schnell) ----------
   const spToPos = (v) => Math.log(v / SP_MIN) / Math.log(SP_MAX / SP_MIN);
   const posToSp = (p) => SP_MIN * Math.pow(SP_MAX / SP_MIN, p);
-  const curSpeed = () => songSpeed[songs[cur]?.title] || 100;
+  const curSpeed = () => pctOf(cur);
   function showSpeed() {
-    const v = curSpeed();
+    if (!songs[cur]) return;
+    const v = curSpeed(), r = rec[cur] || 100;
     $('#speedVal').textContent = v + '%';
     $('#speedThumb').style.top = (spToPos(v) * 100) + '%';
+    $('#speedRec').style.top = (spToPos(r) * 100) + '%';
     $('#speedTrack').setAttribute('aria-valuenow', v);
+    $('#btnReset').textContent = '↺ ' + r + '%';
+    $('#btnReset').classList.toggle('off', v === r);
   }
   function setSpeed(v) {
     v = Math.max(SP_MIN, Math.min(SP_MAX, Math.round(v / 5) * 5));
-    if (Math.abs(v - 100) <= 3) v = 100;
-    const k = songs[cur].title;
+    const k = songs[cur].title, r = rec[cur];
     if (v === curSpeed()) { showSpeed(); return; }
-    if (v === 100) delete songSpeed[k]; else songSpeed[k] = v;
-    store.set('songSpeed', songSpeed);
+    if (v === r) delete songSpeed[k]; else songSpeed[k] = v;
+    store.set('speedAbs', songSpeed);
     relayoutKeep(); showSpeed();
   }
   const changeSpeed = (d) => { setSpeed(curSpeed() + d); listDirty = true; };
+  const resetSpeed = () => { delete songSpeed[songs[cur].title]; store.set('speedAbs', songSpeed); relayoutKeep(); showSpeed(); listDirty = true; };
   let listDirty = false;
   function relayoutKeep() {
     // Position halten, wenn sich Tempo/Größe ändert
@@ -274,7 +291,7 @@
   track.addEventListener('pointerup', () => { dragging = false; listDirty = true; });
   track.addEventListener('pointercancel', () => { dragging = false; });
   track.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp') { changeSpeed(-5); e.preventDefault(); } if (e.key === 'ArrowDown') { changeSpeed(5); e.preventDefault(); } });
-  $('#speedVal').parentElement.addEventListener('dblclick', () => setSpeed(100));
+  $('#btnReset').onclick = () => { resetSpeed(); activity(); };
 
   $('#btnPlay').onclick = () => setPlaying(!playing);
   $('#btnFaster').onclick = () => { changeSpeed(+5); activity(); };
@@ -425,7 +442,6 @@
     sheet.style.paddingTop = Math.round(anchorPx()) + 'px';
     body.classList.toggle('no-marker', !opt.marker);
     body.classList.toggle('night', opt.night);
-    $('#base').value = opt.base; $('#baseOut').textContent = opt.base + '%';
     $('#zoom').value = zoomPct(); $('#zoomOut').textContent = zoomPct() + '%';
     $('#anchor').value = opt.anchor; $('#anchorOut').textContent = opt.anchor + '%';
     $('#optMarker').checked = opt.marker; $('#optStop').checked = opt.stop; $('#optNight').checked = opt.night; $('#optOrig').checked = opt.orig;
@@ -435,7 +451,7 @@
     if (relayout) { relayoutKeep(); buildList(); }
     if (key === 'anchor') relayoutKeep();
   });
-  bindRange('#base', 'base', true); bindRange('#anchor', 'anchor', false);
+  bindRange('#anchor', 'anchor', false);
   $('#zoom').addEventListener('input', (e) => setZoom(+e.target.value));
   const bindChk = (id, key) => $(id).addEventListener('change', (e) => { opt[key] = e.target.checked; store.set(key, opt[key]); applyOpts(); });
   bindChk('#optMarker', 'marker'); bindChk('#optStop', 'stop'); bindChk('#optNight', 'night');

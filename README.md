@@ -10,12 +10,13 @@ Eine statische Webseite für iPad und Browser. Sie zeigt die Notenblätter aus `
 | Nächstes Lied | **Doppeltipp auf die rechte Bildschirmhälfte** (oder Pfeil →) |
 | Voriges Lied | **Doppeltipp auf die linke Hälfte** (oder Pfeil ←). Mitten im Lied springt der erste Doppeltipp an den Liedanfang |
 | Verzeichnis | Taste unten links oder vom linken Rand wischen. Ein Lied antippen startet es sofort |
-| Tempo | Regler rechts in der Mitte: ziehen, oder oben − / unten + antippen. Das Tempo gilt pro Lied und wird gespeichert |
+| Tempo | Regler rechts in der Mitte: ziehen, oder oben − / unten + antippen. **100 % ist bei jedem Lied gleich schnell.** Jedes Lied hat ein empfohlenes Tempo (weißer Punkt am Regler), auf das der Regler beim Liedwechsel springt. ↺ setzt das Lied auf diesen Wert zurück. Eigene Änderungen werden pro Lied gespeichert |
 | Zoom | oben rechts − / +, mit zwei Fingern (Pinch) oder Strg + Mausrad. Ein Tipp auf die Prozentzahl passt die Breite wieder ein |
 
+- Vor jedem neuen Lied bremst die Seite ab, hält 2 Sekunden an und läuft dann weich wieder los.
 - Beim Abspielen werden die Bedienelemente gedimmt. Bei Berührung sind sie kurz wieder voll sichtbar.
 - Mit dem Finger scrollen ist jederzeit möglich. Danach läuft die Wiedergabe an der neuen Stelle weiter.
-- **Einstellungen** (unten im Verzeichnis): Grundtempo, Notenbreite, Höhe der Lesemarke, Nachtmodus, „nach jedem Lied anhalten“ und Originalseiten.
+- **Einstellungen** (unten im Verzeichnis): Notenbreite, Höhe der Lesemarke, Nachtmodus, „nach jedem Lied anhalten“ und Originalseiten.
 - Auf dem iPad über *Teilen → Zum Home-Bildschirm* öffnen, dann läuft die Seite im Vollbild. Der Bildschirm bleibt beim Abspielen an.
 
 ## Strophen und Wiederholungen

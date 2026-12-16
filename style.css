@@ -155,6 +155,13 @@ body.playing .i-pause { display: block; }
   box-shadow: 0 3px 10px rgba(0,0,0,.3); pointer-events: none;
 }
 .slabel { font-size: 11px; opacity: .6; letter-spacing: .04em; text-transform: uppercase; }
+#speedRec { position: absolute; left: 6px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #fff; opacity: .8; }
+#btnReset {
+  min-width: 56px; height: 40px; padding: 0 8px; border-radius: 20px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: rgba(255,255,255,.14); transition: opacity .3s;
+}
+#btnReset.off { opacity: .45; }
+#btnReset:active { transform: scale(.94); }
 
 /* Zoom oben rechts */
 #zoomCtl {
