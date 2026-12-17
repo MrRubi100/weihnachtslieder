@@ -1,8 +1,14 @@
 <?php
 /* Weihnachtslieder – kleines Backend für eigene Noten.
  *
+ *  Alle Aktionen nur nach Anmeldung (Freunde-Passwort, Cookie). POST braucht den Header "X-WL: 1".
+ *
  *  GET  api.php?action=list                         → alle hochgeladenen Lieder
- *  POST api.php?action=check   (password)           → Passwort prüfen
+ *  GET  api.php?action=playlists                    → alle gemeinsamen Playlists
+ *  POST api.php?action=plsave  (playlist=JSON)      → Playlist anlegen/ändern (Freunde dürfen das)
+ *  POST api.php?action=pldelete (id)                → Playlist löschen
+ *  Hochladen/Bearbeiten/Löschen von Noten braucht zusätzlich das Upload-Passwort:
+ *  POST api.php?action=check   (password)           → Upload-Passwort prüfen
  *  POST api.php?action=create  (password, title)    → neues Lied, liefert id
  *  POST api.php?action=page    (password, id, file) → eine Seite (Bild) anhängen
  *  POST api.php?action=save    (password, id, song) → Titel/Tempo/Zeilen/Ablauf speichern (JSON)
@@ -11,11 +17,11 @@
  * Gespeichert wird in data/uploads.json und data/uploads/<id>/<n>.jpg|png|webp.
  */
 declare(strict_types=1);
-require __DIR__ . '/config.php';
+require __DIR__ . '/lib.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-header('X-Content-Type-Options: nosniff');
+security_headers();
 
 function out(array $data, int $code = 200): void {
     http_response_code($code);
@@ -24,41 +30,34 @@ function out(array $data, int $code = 200): void {
 }
 function fail(string $msg, int $code = 400): void { out(['ok' => false, 'error' => $msg], $code); }
 
-function ensure_data(): void {
-    if (!is_dir(DATA_DIR . '/uploads') && !mkdir(DATA_DIR . '/uploads', 0755, true)) fail('Ordner data/ kann nicht angelegt werden (Schreibrechte?)', 500);
-    $ht = DATA_DIR . '/.htaccess';
-    if (!is_file($ht)) {
-        // In data/ darf nie Code ausgeführt werden, und es gibt keine Ordnerlisten.
-        file_put_contents($ht, "Options -Indexes -ExecCGI\n<FilesMatch \"\\.(php\\d?|phtml|phar|cgi|pl|py|sh)$\">\n  Require all denied\n</FilesMatch>\n");
-    }
-}
-function db_path(): string { return DATA_DIR . '/uploads.json'; }
-function db_read(): array {
-    $f = db_path();
-    if (!is_file($f)) return ['songs' => []];
+function db_path(string $name = 'uploads'): string { return DATA_DIR . "/$name.json"; }
+function db_read(string $name = 'uploads'): array {
+    $key = $name === 'uploads' ? 'songs' : 'playlists';
+    $f = db_path($name);
+    if (!is_file($f)) return [$key => []];
     $d = json_decode((string)file_get_contents($f), true);
-    return is_array($d) && isset($d['songs']) ? $d : ['songs' => []];
+    return is_array($d) && isset($d[$key]) ? $d : [$key => []];
 }
 /** Lesen-Ändern-Schreiben unter Dateisperre. */
-function db_update(callable $fn) {
+function db_update(callable $fn, string $name = 'uploads') {
     ensure_data();
     $lock = fopen(DATA_DIR . '/.lock', 'c');
     flock($lock, LOCK_EX);
     try {
-        $db = db_read();
+        $db = db_read($name);
         $result = $fn($db);
-        $tmp = db_path() . '.tmp';
+        $tmp = db_path($name) . '.tmp';
         file_put_contents($tmp, json_encode($db, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
-        rename($tmp, db_path());
+        rename($tmp, db_path($name));
         return $result;
     } finally {
         flock($lock, LOCK_UN); fclose($lock);
     }
 }
 function require_password(): void {
-    if (UPLOAD_PASSWORD === '') fail('Hochladen ist noch nicht eingerichtet: Passwort in api/config.local.php setzen.', 403);
-    $pw = (string)($_POST['password'] ?? '');
-    if (!hash_equals(UPLOAD_PASSWORD, $pw)) { usleep(400000); fail('Falsches Passwort.', 403); }
+    if (UPLOAD_PASSWORD === '') fail('Hochladen ist noch nicht eingerichtet: UPLOAD_PASSWORD in api/config.local.php setzen.', 403);
+    if (throttled()) fail('Zu viele Fehlversuche. Bitte in 15 Minuten noch einmal.', 429);
+    if (!check_password(UPLOAD_PASSWORD, (string)($_POST['password'] ?? ''))) fail('Falsches Upload-Passwort.', 403);
 }
 function clean_text($s, int $max): string {
     $s = trim(preg_replace('/[\x00-\x1F\x7F]/u', ' ', (string)$s) ?? '');
@@ -78,9 +77,13 @@ function num($v, float $min, float $max): float {
     return max($min, min($max, (float)$v));
 }
 
-$action = $_GET['action'] ?? '';
-if ($action === 'list') out(['ok' => true] + db_read());
+$action = (string)($_GET['action'] ?? '');
+if (!auth_ok()) fail('Bitte anmelden.', 401);
+if ($action === 'list') out(['ok' => true, 'upload' => UPLOAD_PASSWORD !== ''] + db_read());
+if ($action === 'playlists') out(['ok' => true] + db_read('playlists'));
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('POST erwartet.', 405);
+// Schutz gegen fremde Seiten, die Formulare an uns schicken (CSRF): eigener Header nötig
+if (($_SERVER['HTTP_X_WL'] ?? '') !== '1') fail('Ungültige Anfrage.', 400);
 
 switch ($action) {
 case 'check':
@@ -93,6 +96,7 @@ case 'create':
     if ($title === '') fail('Titel fehlt.');
     $id = substr(bin2hex(random_bytes(8)), 0, 10);
     db_update(function (&$db) use ($id, $title) {
+        if (count($db['songs']) >= MAX_UPLOAD_SONGS) fail('Maximale Anzahl eigener Lieder erreicht.');
         $db['songs'][] = [
             'id' => $id, 'title' => $title, 'by' => clean_text($_POST['by'] ?? '', 160),
             'speed' => (int)num($_POST['speed'] ?? 100, 25, 400),
@@ -185,6 +189,38 @@ case 'delete':
         @rmdir(DATA_DIR . "/uploads/$id");
         array_splice($db['songs'], $i, 1);
     });
+    out(['ok' => true]);
+
+case 'plsave':
+    $in = json_decode((string)($_POST['playlist'] ?? ''), true);
+    if (!is_array($in)) fail('Daten fehlen.');
+    $name = clean_text($in['name'] ?? '', 80);
+    if ($name === '') fail('Bitte einen Namen eingeben.');
+    $ids = [];
+    foreach (array_slice(is_array($in['songs'] ?? null) ? $in['songs'] : [], 0, MAX_PLAYLIST_SONGS) as $sid) {
+        $sid = (string)$sid;
+        if (preg_match('/^(b-[a-z0-9-]{1,60}|u-[a-z0-9]{10})$/', $sid)) $ids[] = $sid;
+    }
+    $pid = isset($in['id']) && $in['id'] !== '' ? (string)$in['id'] : '';
+    if ($pid !== '' && !preg_match('/^p[a-z0-9]{9}$/', $pid)) fail('Ungültige ID.');
+    $pid = db_update(function (&$db) use ($pid, $name, $ids) {
+        foreach ($db['playlists'] as &$pl) {
+            if ($pl['id'] === $pid) { $pl['name'] = $name; $pl['songs'] = $ids; $pl['changed'] = date('c'); return $pid; }
+        }
+        unset($pl);
+        if (count($db['playlists']) >= MAX_PLAYLISTS) fail('Maximale Anzahl Playlists erreicht.');
+        $new = 'p' . substr(bin2hex(random_bytes(8)), 0, 9);
+        $db['playlists'][] = ['id' => $new, 'name' => $name, 'songs' => $ids, 'changed' => date('c')];
+        return $new;
+    }, 'playlists');
+    out(['ok' => true, 'id' => $pid]);
+
+case 'pldelete':
+    $pid = (string)($_POST['id'] ?? '');
+    if (!preg_match('/^p[a-z0-9]{9}$/', $pid)) fail('Ungültige ID.');
+    db_update(function (&$db) use ($pid) {
+        $db['playlists'] = array_values(array_filter($db['playlists'], fn($pl) => $pl['id'] !== $pid));
+    }, 'playlists');
     out(['ok' => true]);
 
 default:

@@ -6,7 +6,7 @@ und songs.json für die Webseite.
     python3 tools/build.py [pfad/zur.pdf]   # Bilder + songs.json
     python3 tools/build.py --data-only       # nur songs.json (nach Änderung der Zeilen/Abläufe)
 """
-import json, sys, pathlib
+import json, re, sys, pathlib
 import numpy as np
 import cv2
 import pymupdf
@@ -143,6 +143,15 @@ def tight(g, y0, y1, x0, x1, pad=14):
             max(0, x0 + int(cols[0]) - pad), min(W, x0 + int(cols[-1]) + pad)]
 
 
+def slug(title):
+    """Stabile ID aus dem Titel, z. B. 'b-es-ist-ein-ros-entsprungen'."""
+    t = title.lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("ë", "e"), ("é", "e")):
+        t = t.replace(a, b)
+    t = re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+    return "b-" + t[:60]
+
+
 def write_data():
     """songs.json: Bildgrößen + Notenzeilen (Pixel) + Ablauf (Strophen, Wiederholungen)."""
     songs = []
@@ -176,9 +185,13 @@ def write_data():
                 vi, k, _ = parse_ref(verse["text"]); o["text"] = {"view": vi, "idx": k}
             if verse.get("title"): o["title"] = verse["title"]
             out_flow.append(o)
-        songs.append({"n": si, "title": s["title"], "by": s.get("by", ""),
+        songs.append({"id": slug(s["title"]), "n": si, "title": s["title"], "by": s.get("by", ""),
                       "voices": s.get("voices", ""), "views": views, "flow": out_flow})
-    (ROOT / "songs.json").write_text(json.dumps({"songs": songs}, ensure_ascii=False, separators=(",", ":")),
+    ids = {x["title"]: x["id"] for x in songs}
+    assert len(set(ids.values())) == len(songs), "doppelte Lied-IDs"
+    playlists = [{"id": pl["id"], "name": pl["name"], "note": pl.get("note", ""), "builtin": True,
+                  "songs": [ids[t] for t in pl["songs"]]} for pl in SRC.get("playlists", [])]
+    (ROOT / "songs.json").write_text(json.dumps({"songs": songs, "playlists": playlists}, ensure_ascii=False, separators=(",", ":")),
                                      encoding="utf-8")
     print(f"{len(songs)} Lieder geschrieben.")
 

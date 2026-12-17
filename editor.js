@@ -24,7 +24,7 @@
     document.body.classList.remove('drawer');
     song = raw || null;
     pages = raw ? raw.views.map((v, k) => ({
-      url: v.src, w: v.w, h: v.h, idx: k,
+      url: WL.asset(v.src), w: v.w, h: v.h, idx: k,
       cuts: (v.sys && v.sys.length > 1) ? v.sys.slice(1).map((r) => r[0]) : [],
     })) : [];
     $('#edTitle').textContent = raw ? 'Lied bearbeiten' : 'Eigene Noten hochladen';
@@ -154,7 +154,7 @@
   async function addPdf(file) {
     msg('PDF wird geöffnet …');
     await loadPdfJs();
-    const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
     for (let i = 1; i <= doc.numPages; i++) {
       msg(`PDF-Seite ${i} von ${doc.numPages} wird umgewandelt …`);
       const page = await doc.getPage(i);
@@ -176,8 +176,9 @@
     fd.append('password', $('#edPw').value);
     Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
     let r;
-    try { r = await fetch(`${API}?action=${action}`, { method: 'POST', body: fd }); }
+    try { r = await fetch(`${API}?action=${action}`, { method: 'POST', body: fd, headers: { 'X-WL': '1' } }); }
     catch { throw new Error('Server nicht erreichbar.'); }
+    if (r.status === 401) { location.reload(); throw new Error('Bitte neu anmelden.'); }
     let d = null; try { d = await r.json(); } catch { }
     if (!d) throw new Error(r.status === 404 ? 'api/api.php nicht gefunden – läuft PHP auf dem Server?' : `Serverfehler (${r.status}).`);
     if (!d.ok) throw new Error(d.error || 'Fehler');

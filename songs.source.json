@@ -2088,5 +2088,24 @@
     }
    ]
   }
+ ],
+ "playlists": [
+  {
+   "id": "vorschlag",
+   "name": "10 Weihnachtslieder",
+   "note": "Unser Vorschlag zum Mitsingen",
+   "songs": [
+    "Macht hoch die Tür",
+    "Tochter Zion, freue dich",
+    "Es ist ein Ros entsprungen",
+    "Vom Himmel hoch, da komm ich her",
+    "Lobt Gott, ihr Christen alle gleich (Melodie)",
+    "In dulci jubilo",
+    "Fröhlich soll mein Herze springen",
+    "Ich steh an deiner Krippen hier (Schemelli)",
+    "Joy to the World",
+    "The First Noel"
+   ]
+  }
  ]
 }

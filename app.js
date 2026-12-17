@@ -36,26 +36,97 @@
   let userScroll = false, userTimer = 0, lastSet = -1, lastTs = 0, wakeLock = null;
 
   // ---------- Laden ----------
-  let builtin = [];
-  fetch('songs.json').then((r) => r.json()).then(async (d) => { builtin = d.songs; songs = builtin.concat(await fetchUploads()); build(); })
-    .catch(() => { sheet.innerHTML = '<p style="padding:20vh 8%;font:20px Georgia">songs.json konnte nicht geladen werden. Die Seite muss über einen Webserver laufen.</p>'; });
+  // Online (index.php mit Anmeldung) kommen Noten und Liste über f.php, lokal direkt.
+  const ROOT = document.documentElement;
+  const PROTECTED = ROOT.dataset.protected === '1', HAS_API = ROOT.dataset.api === '1';
+  const asset = (p) => PROTECTED && !/^(blob:|data:)/.test(p) ? 'f.php?p=' + encodeURIComponent(p) : p;
+  window.WLasset = asset;
+  async function api(action, fields) {
+    const opts = { cache: 'no-store' };
+    if (fields) {
+      const fd = new FormData(); Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
+      Object.assign(opts, { method: 'POST', headers: { 'X-WL': '1' }, body: fd });
+    }
+    const r = await fetch('api/api.php?action=' + action, opts);
+    if (r.status === 401) { location.reload(); throw new Error('Bitte anmelden.'); }
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'Fehler');
+    return d;
+  }
+  window.WLapi = api;
+
+  let builtin = [], library = [], builtinPl = [], serverPl = null, canUpload = false;
+  let activePl = store.get('pl', 'vorschlag');
+  fetch(asset('songs.json')).then((r) => { if (r.status === 403) { location.reload(); } return r.json(); }).then(async (d) => {
+    builtin = d.songs; builtinPl = d.playlists || [];
+    library = builtin.concat(await fetchUploads());
+    await fetchPlaylists();
+    songs = resolvePl(activePl);
+    build();
+  }).catch(() => { sheet.innerHTML = '<p style="padding:20vh 8%;font:20px Georgia">Die Lieder konnten nicht geladen werden. Die Seite muss über einen Webserver laufen.</p>'; });
 
   function build() {
     $('#tail').textContent = 'Frohe Weihnachten ✶';
     const h = parseInt(location.hash.slice(1), 10);
     renderSheet(); applyOpts(); layout(); buildList();
+    $('#plName').textContent = currentPl().name;
+    $('#btnUpload').hidden = !canUpload;
+    $('#logout').hidden = !PROTECTED;
     jump(h >= 1 && h <= songs.length ? h - 1 : 0, false);
     requestAnimationFrame(tick);
+    window.WLHome && WLHome.start(!(h >= 1));
   }
+
+  // ---------- Playlists ----------
+  // "alle" = ganze Bibliothek; eingebaute (songs.json); gemeinsame auf dem Server (oder lokal ohne PHP)
+  const localPl = () => store.get('playlists', []);
+  async function fetchPlaylists() {
+    if (!HAS_API) { serverPl = null; return; }
+    try { serverPl = (await api('playlists')).playlists || []; } catch { serverPl = null; }
+  }
+  function allPlaylists() {
+    const own = serverPl || localPl();
+    return [...builtinPl, ...own, { id: 'alle', name: 'Alle Lieder', builtin: true, songs: library.map((x) => x.id) }];
+  }
+  function resolvePl(id) {
+    const pl = allPlaylists().find((p) => p.id === id) || allPlaylists()[0];
+    activePl = pl.id;
+    const byId = new Map(library.map((x) => [x.id, x]));
+    const list = pl.songs.map((sid) => byId.get(sid)).filter(Boolean);
+    return (list.length ? list : library).map((x, k) => ({ ...x, n: k + 1 }));
+  }
+  async function savePlaylist(pl) {
+    if (serverPl) {
+      const d = await api('plsave', { playlist: JSON.stringify({ id: pl.id || '', name: pl.name, songs: pl.songs }) });
+      await fetchPlaylists(); return d.id;
+    }
+    const list = localPl(), id = pl.id || 'l' + Date.now().toString(36);
+    const i = list.findIndex((p) => p.id === id), rec = { id, name: pl.name, songs: pl.songs };
+    if (i >= 0) list[i] = rec; else list.push(rec);
+    store.set('playlists', list); return id;
+  }
+  async function deletePlaylist(id) {
+    if (serverPl) { await api('pldelete', { id }); await fetchPlaylists(); return; }
+    store.set('playlists', localPl().filter((p) => p.id !== id));
+  }
+  function setPlaylist(id, play = true) {
+    if (playing) setPlaying(false);
+    songs = resolvePl(id); store.set('pl', activePl);
+    renderSheet(); layout(); buildList();
+    jump(0, false);
+    $('#plName').textContent = currentPl().name;
+    if (play) setTimeout(() => setPlaying(true), 250);
+  }
+  const currentPl = () => allPlaylists().find((p) => p.id === activePl) || allPlaylists()[0];
 
   // ---------- Eigene (hochgeladene) Lieder ----------
   async function fetchUploads() {
+    if (!HAS_API) return [];
     try {
-      const r = await fetch('api/api.php?action=list', { cache: 'no-store' });
-      if (!r.ok) return [];
-      const d = await r.json();
+      const d = await api('list');
+      canUpload = !!d.upload;
       return (d.songs || []).filter((u) => u.views && u.views.length).map((u, k) => fromUpload(u, builtin.length + k + 1));
-    } catch { return []; }                    // statisches Hosting ohne PHP: einfach keine eigenen Lieder
+    } catch { return []; }
   }
   // Upload-Format → internes Format (Zeilen in Pixeln, Ablauf aus "plan")
   function fromUpload(u, n) {
@@ -76,21 +147,29 @@
       refrain.forEach((l) => items.push({ ...l, hint: 'Refrain' }));
       flow.push({ v: String(k), items });
     }
-    return { n, id: u.id, title: u.title, by: u.by || '', voices: 'eigene Noten', speed: u.speed || 100, views, flow, raw: u };
+    return { n, id: 'u-' + u.id, uploadId: u.id, upload: true, title: u.title, by: u.by || '', voices: 'eigene Noten', speed: u.speed || 100, views, flow, raw: u };
   }
-  // vom Editor aufgerufen: neu laden und zum Lied springen
+  // Schnittstelle für Editor und Startseite
   window.WL = {
-    async reload(focusId) {
-      songs = builtin.concat(await fetchUploads());
+    async reload(focusUploadId) {
+      library = builtin.concat(await fetchUploads());
+      await fetchPlaylists();
+      // neues Lied: in "Alle Lieder" zeigen, wenn es in der aktuellen Playlist fehlt
+      if (focusUploadId && !currentPl().songs.includes('u-' + focusUploadId)) activePl = 'alle';
+      songs = resolvePl(activePl); store.set('pl', activePl);
       renderSheet(); layout(); buildList();
-      const i = focusId ? songs.findIndex((s) => s.id === focusId) : -1;
+      $('#plName').textContent = currentPl().name;
+      const i = focusUploadId ? songs.findIndex((x) => x.uploadId === focusUploadId) : -1;
       jump(i >= 0 ? i : Math.min(cur, songs.length - 1), false);
     },
     pause() { if (playing) setPlaying(false); },
+    library: () => library, playlists: allPlaylists, current: currentPl,
+    setPlaylist, savePlaylist, deletePlaylist,
+    shared: () => !!serverPl, hasApi: () => HAS_API, canUpload: () => canUpload,
+    asset,
   };
 
-  // ---------- Noten aufbauen ----------
-  const keyOf = (s) => s.id ? 'u:' + s.id : s.title;     // Speicher-Schlüssel je Lied
+  const keyOf = (s) => s.id || s.title;                  // Speicher-Schlüssel je Lied
   const versesOf = (s) => {
     const all = s.flow.map((f) => f.v), sel = verseSel[keyOf(s)];
     const v = sel ? all.filter((x) => sel.includes(x)) : all;
@@ -102,7 +181,7 @@
     d.className = cls;
     d.style.aspectRatio = `${x1 - x0} / ${y1 - y0}`;
     const img = new Image(v.w, v.h);
-    img.decoding = 'async'; img.alt = ''; img.src = v.src;
+    img.decoding = 'async'; img.alt = ''; img.src = asset(v.src);
     img.style.width = (v.w / (x1 - x0) * 100) + '%';
     img.style.left = (-x0 / (x1 - x0) * 100) + '%';
     img.style.top = (-y0 / (y1 - y0) * 100) + '%';
@@ -122,7 +201,7 @@
         s.views.forEach((v, k) => {
           const img = new Image(v.w, v.h);
           img.className = 'view part'; img.alt = `${s.title} – Seite ${k + 1}`;
-          img.decoding = 'async'; img.loading = i < 2 ? 'eager' : 'lazy'; img.src = v.src;
+          img.decoding = 'async'; img.loading = i < 2 ? 'eager' : 'lazy'; img.src = asset(v.src);
           img._meta = { dur: v.sec };
           sec.appendChild(img);
         });
@@ -340,6 +419,7 @@
   $('#btnFaster').onclick = () => { changeSpeed(+5); activity(); };
   $('#btnSlower').onclick = () => { changeSpeed(-5); activity(); };
   $('#btnList').onclick = () => openDrawer(true);
+  $('#plSwitch').onclick = () => { openDrawer(false); window.WLHome && WLHome.open(); };
   $('#btnClose').onclick = () => openDrawer(false);
   $('#scrim').onclick = () => openDrawer(false);
 
@@ -422,8 +502,8 @@
       li.querySelector('.t').textContent = s.title;
       li.querySelector('.b').textContent = s.by;
       li.querySelector('.song-btn').onclick = () => { openDrawer(false); jump(i, true); };
-      if (s.id) {
-        if (!songs[i - 1]?.id) { const h = document.createElement('li'); h.className = 'sect'; h.textContent = 'Eigene Lieder'; ol.appendChild(h); }
+      if (s.upload && canUpload) {
+        if (activePl === 'alle' && !songs[i - 1]?.upload) { const h = document.createElement('li'); h.className = 'sect'; h.textContent = 'Eigene Lieder'; ol.appendChild(h); }
         const e = document.createElement('button'); e.className = 'edit'; e.setAttribute('aria-label', 'Bearbeiten'); e.textContent = '✎';
         e.onclick = (ev) => { ev.stopPropagation(); openDrawer(false); window.WLEditor && WLEditor.open(s.raw); };
         li.appendChild(e); li.classList.add('own');

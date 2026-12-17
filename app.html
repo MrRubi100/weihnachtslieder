@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Weihnachtslieder</title>
+<title>Klavier-Karaoke</title>
 <meta name="theme-color" content="#1d2b24">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -64,7 +64,10 @@
 <div id="scrim"></div>
 <aside id="drawer" aria-label="Verzeichnis">
   <div class="dhead">
-    <h1>Weihnachtslieder</h1>
+    <div class="dtitle">
+      <small>Playlist</small>
+      <button id="plSwitch" aria-label="Playlist wechseln"><span id="plName">…</span> <span class="chev">▾</span></button>
+    </div>
     <button id="btnClose" class="ctl sm" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <ol id="list"></ol>
@@ -79,8 +82,63 @@
     <label class="chk"><input id="optStop" type="checkbox"> Nach jedem Lied anhalten</label>
     <label class="chk"><input id="optNight" type="checkbox"> Nachtmodus</label>
     <label class="chk"><input id="optOrig" type="checkbox"> Originalseiten (ohne Strophen und Wiederholungen)</label>
+    <a id="logout" class="logout" href="./?logout=1" hidden>Abmelden</a>
   </details>
 </aside>
+
+<!-- Startseite -->
+<div id="home" class="modal" hidden>
+  <div class="home-box">
+    <header class="home-head">
+      <img src="icon.svg" alt="" width="54" height="54">
+      <div><h1>Klavier-Karaoke</h1><p>Noten laufen mit – einfach mitsingen.</p></div>
+      <button id="homeClose" class="sbtn" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="home-body">
+      <button id="homeSuggest" class="suggest">
+        <span class="play"><svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg></span>
+        <span class="txt"><b id="suggestName">10 Weihnachtslieder</b><small id="suggestNote">Unser Vorschlag zum Mitsingen</small></span>
+      </button>
+      <h2>Playlists <small id="plShared"></small></h2>
+      <ul id="plList" class="pl-list"></ul>
+      <div class="home-actions">
+        <button id="homeNewPl" class="act">＋ Eigene Playlist erstellen</button>
+        <button id="homeUpload" class="act">＋ Noten hochladen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Playlist bearbeiten -->
+<div id="pled" class="modal" hidden>
+  <div class="ed-box pled-box">
+    <header class="ed-head">
+      <h2 id="plTitle">Playlist</h2>
+      <button id="plClose" class="sbtn" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="pled-name"><input id="plNameIn" type="text" maxlength="80" placeholder="Name der Playlist, z. B. Heiligabend 2026"></div>
+    <div class="pled-tabs" role="tablist">
+      <button class="tab on" data-tab="lib">Bibliothek</button><button class="tab" data-tab="mine">Playlist <span id="plCount">0</span></button>
+    </div>
+    <div class="pled-cols">
+      <section class="pled-col lib" data-col="lib">
+        <input id="plSearch" type="search" placeholder="Lied suchen …" aria-label="Lied suchen">
+        <ul id="plLib" class="pled-list"></ul>
+      </section>
+      <section class="pled-col mine" data-col="mine">
+        <h3>In der Playlist <small>Reihenfolge mit ▲ ▼</small></h3>
+        <ol id="plMine" class="pled-list"></ol>
+      </section>
+    </div>
+    <p id="plMsg" class="ed-msg" aria-live="polite"></p>
+    <footer class="ed-foot">
+      <button id="plDelete" class="ed-btn danger" hidden>Löschen</button>
+      <span class="sp"></span>
+      <button id="plCancel" class="ed-btn">Abbrechen</button>
+      <button id="plSave" class="ed-btn primary">Speichern &amp; abspielen</button>
+    </footer>
+  </div>
+</div>
 
 <!-- Editor für eigene Noten -->
 <div id="editor" hidden>
@@ -94,7 +152,7 @@
         <label>Titel<input id="edName" type="text" maxlength="160" placeholder="z. B. Leise rieselt der Schnee"></label>
         <label>Komponist / Info<input id="edBy" type="text" maxlength="160" placeholder="optional"></label>
         <label>Tempo <output id="edSpeedOut">100%</output><input id="edSpeed" type="range" min="25" max="400" step="5" value="100"></label>
-        <label id="edPwRow">Passwort<input id="edPw" type="password" autocomplete="current-password"></label>
+        <label id="edPwRow">Upload-Passwort<input id="edPw" type="password" autocomplete="current-password"></label>
       </div>
 
       <h3>Seiten <small>in der richtigen Reihenfolge</small></h3>
@@ -127,5 +185,6 @@
 
 <script src="app.js"></script>
 <script src="editor.js"></script>
+<script src="home.js"></script>
 </body>
 </html>

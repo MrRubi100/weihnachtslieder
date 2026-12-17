@@ -1,4 +1,4 @@
-# Weihnachtslieder – Mitsing-Scroller
+# Klavier-Karaoke – Weihnachtslieder zum Mitsingen
 
 Eine statische Webseite für iPad und Browser. Sie zeigt die Notenblätter aus `weihnachtslieder.pdf` untereinander und scrollt sie langsam nach oben, wie bei einer Karaoke zum Mitsingen.
 
@@ -48,7 +48,10 @@ Die Schätzungen lassen sich in `songs.source.json` ändern. Danach muss der Bui
 
 | Datei | Zweck |
 |---|---|
-| `index.html`, `style.css`, `app.js` | die Seite selbst (ohne Framework und ohne externe Abhängigkeiten) |
+| `index.php` | Anmeldung, liefert danach `app.html` aus |
+| `app.html`, `style.css`, `app.js`, `home.js`, `editor.js` | die Seite selbst (ohne Framework und ohne externe Abhängigkeiten) |
+| `f.php` | liefert Noten, Liste und Uploads nur nach Anmeldung aus |
+| `api/` | Backend: Uploads, Playlists, Anmeldung, Einstellungen |
 | `songs.json` | wird erzeugt: Lieder, Bilder, Größen, Dauer |
 | `scores/*.webp` | wird erzeugt: Notenausschnitte (gedreht, beschnitten, Scanränder entfernt) |
 | `songs.source.json` | von Hand gepflegt: welche PDF-Seite, Drehung und Ausschnitt zu welchem Lied gehört |
@@ -59,7 +62,7 @@ Die Schätzungen lassen sich in `songs.source.json` ändern. Danach muss der Bui
 Im Verzeichnis unten gibt es **„＋ Eigene Noten hochladen“**:
 
 1. Eine PDF-Datei oder ein oder mehrere Fotos wählen (auf dem iPad auch direkt mit der Kamera). Die Reihenfolge stellt man mit ◀ ▶ ein, ✕ entfernt eine Seite.
-2. Titel, optional Komponist und Tempo eintragen, Passwort eingeben, **Hochladen**.
+2. Titel, optional Komponist und Tempo eintragen, das **Upload-Passwort** eingeben, **Hochladen**.
 3. Das Lied erscheint im Verzeichnis unter „Eigene Lieder“ und läuft einfach durch.
 4. Optional über ✎ → **Wiederholungen & Strophen**:
    - Mit einem Tipp auf die Seite setzt man Trennlinien zwischen den Notenzeilen. Die Zeilen werden über alle Seiten durchnummeriert.
@@ -69,26 +72,56 @@ Im Verzeichnis unten gibt es **„＋ Eigene Noten hochladen“**:
 
 PDFs werden im Browser mit pdf.js (`vendor/pdfjs`) in Seitenbilder umgewandelt, Fotos werden verkleinert. Der Server speichert nur Bilder (`data/uploads/…`) und eine Liste (`data/uploads.json`).
 
-## Auf den Server (z. B. spielegge.de/klavierkaraoke)
+## Start und Playlists
 
-1. Den Repo-Inhalt in den Unterordner kopieren. Alle Pfade sind relativ, jeder Ordnername funktioniert.
-2. Für Uploads braucht der Server **PHP 7.4 oder neuer**. Passwort festlegen in einer neuen Datei `api/config.local.php`:
+Beim Öffnen erscheint die Startseite mit drei Möglichkeiten:
+
+- **▶ 10 Weihnachtslieder**: der eingebaute Vorschlag, startet sofort. Mit ✎ daneben wird daraus eine eigene Kopie, die man verändern kann.
+- **Playlists**: alle gemeinsamen Playlists, dazu „Alle Lieder“. ▶ spielt eine Playlist ab, ✎ bearbeitet sie.
+- **＋ Eigene Playlist erstellen**: links die Bibliothek mit Suche (eingebaute und hochgeladene Lieder), mit ＋ hinzufügen. Rechts stellt man die Reihenfolge mit ▲ ▼ ein.
+- **＋ Noten hochladen**: nur sichtbar, wenn ein Upload-Passwort eingerichtet ist.
+
+Playlists liegen online in `data/playlists.json` und sind für alle sichtbar, die das Freunde-Passwort haben. Alle dürfen sie anlegen und ändern. Ohne PHP (lokal) werden sie nur im Browser gespeichert. Die Startseite erreicht man später über den Playlist-Namen oben im Verzeichnis.
+
+## Online stellen (z. B. spielegge.de/klavierkaraoke)
+
+**Voraussetzung:** Webhosting mit **Apache und PHP 7.4 oder neuer**. Das bieten fast alle Hoster, z. B. all-inkl, Strato, IONOS oder Netcup-Webhosting. Den Schutz der Dateien übernehmen die `.htaccess`-Dateien.
+
+1. Den Repo-Inhalt in den Unterordner kopieren. `tools/`, `songs.source.json` und `README.md` dürfen mit hoch, sie werden gesperrt.
+2. Eine Datei **`api/config.local.php`** anlegen:
    ```php
    <?php
-   const UPLOAD_PASSWORD = 'dein-geheimes-passwort';
+   const SITE_PASSWORD   = 'passwort-fuer-freunde';   // Ansehen + Playlists
+   const UPLOAD_PASSWORD = 'nur-fuer-dich';           // Noten hochladen/löschen
    ```
-   Diese Datei ist nicht im Git-Repo. Ohne sie ist Hochladen gesperrt, Ansehen geht trotzdem.
-3. Der Webserver muss im Projektordner den Unterordner `data/` anlegen und beschreiben dürfen. Beim ersten Upload legt `api/api.php` ihn an, zusammen mit einer `.htaccess`, die dort jede Code-Ausführung verbietet.
-4. Bei großen Fotos eventuell `upload_max_filesize` erhöhen. Die Bilder werden vorher auf etwa 1 MB verkleinert, normalerweise reicht der Standard.
-5. Bei einem Update nur die Programmdateien ersetzen, `data/` und `api/config.local.php` nicht überschreiben.
+3. Dem Webserver erlauben, im Projektordner `data/` anzulegen. Meist geht das automatisch, sonst den Projektordner auf 755 setzen.
+4. **Prüfen**, alle Adressen im privaten Fenster:
+   - `…/klavierkaraoke/` zeigt die Anmeldung.
+   - `…/klavierkaraoke/songs.json`, `…/scores/01-1.webp`, `…/app.html` und `…/api/config.local.php` geben **403** bzw. keinen Inhalt zurück.
+   - `…/klavierkaraoke/data/uploads.json` gibt nach dem ersten Upload **403** zurück.
+   - Liefert eine dieser Adressen Inhalt, wertet der Server `.htaccess` nicht aus (z. B. bei nginx). Dann diese Ordner in der Server-Konfiguration sperren: `scores/`, `data/`, `tools/`, `app.html`, `songs*.json`.
+5. **Bei Updates** alles ersetzen außer `data/` und `api/config.local.php`.
+6. **Backup:** Ab und zu den Ordner `data/` sichern. Darin liegen Uploads, Playlists und der Anmeldeschlüssel.
 
-Lokal testen mit Uploads:
+### Was geschützt ist
+
+- **Anmeldung:** Ohne Freunde-Passwort gibt es nur die Anmeldeseite. Noten, Liste und Uploads liefert `f.php` erst nach der Anmeldung aus, direkte Aufrufe sind gesperrt.
+- **Login-Cookie:** Das Cookie ist signiert und gilt 180 Tage, als HttpOnly, SameSite=Lax und über HTTPS als Secure. Wer das Passwort ändert, meldet alle ab.
+- **Zwei Passwörter:** Freunde sehen die Noten und dürfen Playlists bearbeiten. Hochladen, Ändern und Löschen von Noten geht nur mit dem Upload-Passwort.
+- **Gegen Ausprobieren:** Nach 8 falschen Passwörtern innerhalb von 15 Minuten wird die IP gesperrt, für Anmeldung und Upload.
+- **Gegen fremde Seiten (CSRF):** Jede Änderung braucht einen eigenen Header, den fremde Seiten nicht mitschicken können.
+- **Uploads:** Erlaubt sind nur JPG, PNG und WebP. Der Server prüft das Bild und vergibt zufällige Dateinamen, Code kann in `data/` nicht ausgeführt werden. Fotos werden schon im Browser neu kodiert, dabei fallen EXIF-Daten wie der Aufnahmeort weg. Es gibt Obergrenzen für Seiten, Lieder und Playlists.
+- **Sicherheits-Header:** Content-Security-Policy (keine fremden Skripte, kein Einbetten in fremde Seiten), `noindex` und eine `robots.txt` gegen Suchmaschinen, HTTPS-Umleitung.
+- **Interne Dateien:** `.git`, `tools/`, die Quelldaten und die Konfiguration sind gesperrt.
+
+**Hinweis zu den Rechten:** Die Scans stammen aus Verlagsausgaben (Bärenreiter, Carus, Oxford …). Deshalb ist die Seite nur mit Passwort für den privaten Kreis erreichbar. Das Passwort sollte nicht öffentlich geteilt werden.
+
+Lokal testen:
 
 ```bash
-php -S localhost:8000   # dann http://localhost:8000 öffnen
+php -S 0.0.0.0:8000          # mit Anmeldung, Uploads, gemeinsamen Playlists
+python3 -m http.server 8000  # ohne PHP: http://localhost:8000/app.html, Playlists nur im Browser
 ```
-
-Ohne PHP (`python3 -m http.server`) läuft alles außer dem Hochladen.
 
 ## Neu bauen
 
@@ -98,7 +131,3 @@ python3 tools/build.py /pfad/zu/weihnachtslieder.pdf
 ```
 
 Das PDF selbst ist nicht im Repo (`.gitignore`).
-
-## Nächster Schritt: PDF-Upload
-
-Geplant: Man lädt ein PDF hoch, es wird im Browser mit pdf.js gerendert, und die Titel werden erkannt. Mit `songs.source.json` ist das Datenformat dafür schon da: Ausschnitte, Drehung und Dauer pro Lied.
