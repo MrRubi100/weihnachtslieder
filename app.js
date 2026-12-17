@@ -72,7 +72,6 @@
     const h = parseInt(location.hash.slice(1), 10);
     renderSheet(); applyOpts(); layout(); buildList();
     $('#plName').textContent = currentPl().name;
-    $('#btnUpload').hidden = !canUpload;
     $('#logout').hidden = !PROTECTED;
     $('#btnShare').hidden = !HAS_API;
     jump(h >= 1 && h <= songs.length ? h - 1 : 0, false);
@@ -124,6 +123,13 @@
     if (play) setTimeout(() => setPlaying(true), 250);
   }
   const currentPl = () => allPlaylists().find((p) => p.id === activePl) || allPlaylists()[0];
+  // ein Lied abspielen: in der aktuellen Playlist, sonst in „Alle Lieder“
+  function playSong(id) {
+    if (!songs.some((s) => s.id === id)) setPlaylist('alle', false);
+    const i = songs.findIndex((s) => s.id === id);
+    if (i >= 0) jump(i, false);
+    setTimeout(() => setPlaying(true), 250);
+  }
 
   // ---------- Eigene (hochgeladene) Lieder ----------
   async function fetchUploads() {
@@ -215,7 +221,7 @@
     },
     pause() { if (playing) setPlaying(false); },
     library: () => library, playlists: allPlaylists, current: currentPl,
-    setPlaylist, savePlaylist, deletePlaylist,
+    setPlaylist, savePlaylist, deletePlaylist, playSong,
     shared: () => !!serverPl, hasApi: () => HAS_API, canUpload: () => canUpload, needAdmin: () => needAdmin,
     asset, preview: startPreview, endPreview,
     sync: { cfg: syncCfg, pos: syncPos, applyCfg, follow: (p) => { fpos = p; }, toast, watch: WATCH },

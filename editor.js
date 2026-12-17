@@ -626,6 +626,5 @@
     discard();
   };
   $('#edClose').onclick = close;
-  $('#btnUpload').onclick = () => open(null);
   window.WLEditor = { open };
 })();

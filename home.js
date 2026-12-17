@@ -19,11 +19,15 @@
       play.append(el('span', 'pi', '▶'), el('span', 'pn', pl.name), el('span', 'pc', `${pl.songs.length} Lieder`));
       play.onclick = () => { close(); WL.setPlaylist(pl.id, true); };
       li.appendChild(play);
-      if (pl.id !== 'alle') {
-        const ed = el('button', 'pl-edit', '✎'); ed.setAttribute('aria-label', 'Playlist bearbeiten');
+      const ed = el('button', 'pl-edit', '✎');
+      if (pl.id === 'alle') {
+        ed.setAttribute('aria-label', 'Alle Lieder ansehen und bearbeiten');
+        ed.onclick = () => openLib();
+      } else {
+        ed.setAttribute('aria-label', 'Playlist bearbeiten');
         ed.onclick = () => openEditor(pl.builtin ? { name: pl.name + ' (Kopie)', songs: pl.songs.slice() } : pl);
-        li.appendChild(ed);
       }
+      li.appendChild(ed);
       ul.appendChild(li);
     });
     const copy = el('li', 'hint', 'Tipp: ✎ beim Vorschlag oben macht daraus eine eigene, veränderbare Playlist.');
@@ -39,6 +43,65 @@
   home.addEventListener('click', (e) => { if (e.target === home) close(); });
   $('#homeNewPl').onclick = () => openEditor({ name: '', songs: [] });
   $('#homeUpload').onclick = () => { close(); window.WLEditor && WLEditor.open(null); };
+  $('#homeLib').onclick = () => openLib();
+
+  // ---------- Alle Lieder: abspielen, eigene Lieder bearbeiten ----------
+  // Eingebaute Lieder (aus dem Liederbuch-PDF) sind fest, nur hochgeladene lassen sich bearbeiten.
+  const lib = $('#lib');
+  function openLib() {
+    home.hidden = true;
+    $('#libSearch').value = '';
+    renderLib();
+    lib.hidden = false; document.body.classList.add('modal-open');
+  }
+  function closeLib(back = true) {
+    lib.hidden = true;
+    if (back) open(); else document.body.classList.remove('modal-open');
+  }
+  function renderLib() {
+    const all = WL.library(), q = $('#libSearch').value.trim().toLowerCase(), canEdit = WL.canUpload();
+    const norm = (t) => t.toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim();
+    const count = new Map();
+    all.forEach((s) => count.set(norm(s.title), (count.get(norm(s.title)) || 0) + 1));
+    const hit = (s) => !q || (s.title + ' ' + s.by).toLowerCase().includes(q);
+    const own = all.filter((s) => s.upload && hit(s)).sort((a, b) => a.title.localeCompare(b.title, 'de'));
+    const book = all.filter((s) => !s.upload && hit(s)).sort((a, b) => a.title.localeCompare(b.title, 'de'));
+    const ul = $('#libList'); ul.textContent = '';
+    const row = (s) => {
+      const li = el('li', 'lib-song' + (count.get(norm(s.title)) > 1 ? ' dup' : ''));
+      const b = el('button', 'lib-row');
+      const t = el('span', 't');
+      t.append(el('b', '', s.title), el('small', '', [s.upload ? 'eigene Noten' : '', s.by].filter(Boolean).join(' · ')));
+      b.append(el('span', 'pi', '▶'), t);
+      b.setAttribute('aria-label', s.title + ' abspielen');
+      b.onclick = () => { closeLib(false); WL.playSong(s.id); };
+      li.appendChild(b);
+      if (s.upload && canEdit) {
+        const ed = el('button', 'pl-edit', s.raw.admin ? '🔒' : '✎');
+        ed.setAttribute('aria-label', s.raw.admin ? s.title + ' bearbeiten (Admin-Lied)' : s.title + ' bearbeiten');
+        ed.onclick = () => { closeLib(false); window.WLEditor && WLEditor.open(s.raw); };
+        li.appendChild(ed);
+      }
+      return li;
+    };
+    if (own.length || (!q && WL.hasApi())) {
+      ul.appendChild(el('li', 'sect', `Eigene Noten (${own.length})`));
+      if (!own.length) ul.appendChild(el('li', 'empty', 'Noch keine hochgeladenen Lieder.'));
+      own.forEach((s) => ul.appendChild(row(s)));
+    }
+    if (book.length) {
+      ul.appendChild(el('li', 'sect', `Aus dem Liederbuch (${book.length})`));
+      book.forEach((s) => ul.appendChild(row(s)));
+    }
+    if (!own.length && !book.length) ul.appendChild(el('li', 'empty', 'Kein Lied gefunden.'));
+    $('#libCount').textContent = `${all.length} Lieder`;
+    $('#libHint').textContent = canEdit ? '✎ = bearbeiten · Lieder aus dem Liederbuch sind fest' : '';
+    $('#libUpload').hidden = !canEdit;
+  }
+  $('#libSearch').addEventListener('input', renderLib);
+  $('#libClose').onclick = () => closeLib(true);
+  lib.addEventListener('click', (e) => { if (e.target === lib) closeLib(true); });
+  $('#libUpload').onclick = () => { closeLib(false); window.WLEditor && WLEditor.open(null); };
   // Vorschlag ebenfalls als Vorlage bearbeitbar (lange drücken ist auf dem iPad unpraktisch → kleiner Knopf)
   const sugEdit = el('button', 'pl-edit sug-edit', '✎'); sugEdit.setAttribute('aria-label', 'Als eigene Playlist bearbeiten');
   sugEdit.onclick = (e) => { e.stopPropagation(); const s = WL.playlists()[0]; openEditor({ name: s.name + ' (Kopie)', songs: s.songs.slice() }); };

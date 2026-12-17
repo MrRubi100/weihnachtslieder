@@ -97,7 +97,6 @@
     <button id="btnClose" class="ctl sm" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <ol id="list"></ol>
-  <button id="btnUpload" class="upload-btn">＋ Eigene Noten hochladen (PDF oder Fotos)</button>
   <div class="dfoot">
   <details class="settings">
     <summary>Einstellungen</summary>
@@ -132,10 +131,30 @@
       <h2>Playlists <small id="plShared"></small></h2>
       <ul id="plList" class="pl-list"></ul>
       <div class="home-actions">
+        <button id="homeLib" class="act wide">♫ Alle Lieder ansehen &amp; bearbeiten</button>
         <button id="homeNewPl" class="act">＋ Eigene Playlist erstellen</button>
         <button id="homeUpload" class="act">＋ Noten hochladen</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Alle Lieder (Bibliothek): abspielen, eigene Lieder bearbeiten -->
+<div id="lib" class="modal" hidden>
+  <div class="ed-box lib-box">
+    <header class="ed-head">
+      <h2>Alle Lieder <small id="libCount"></small></h2>
+      <button id="libClose" class="sbtn" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="lib-top">
+      <input id="libSearch" type="search" placeholder="Lied suchen …" aria-label="Lied suchen">
+    </div>
+    <ul id="libList" class="pled-list lib-list"></ul>
+    <footer class="ed-foot">
+      <span id="libHint" class="lib-hint"></span>
+      <span class="sp"></span>
+      <button id="libUpload" class="ed-btn primary">＋ Noten hochladen</button>
+    </footer>
   </div>
 </div>
 
