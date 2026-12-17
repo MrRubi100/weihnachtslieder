@@ -20,3 +20,6 @@ const MAX_PLAYLIST_SONGS = 300;
 const LOGIN_DAYS = 180;          // so lange bleiben Freunde angemeldet
 const MAX_FAILS = 8;             // Fehlversuche …
 const FAIL_WINDOW = 900;         // … pro 15 Minuten und IP
+const SYNC_TTL = 43200;          // Gemeinsam spielen: Raum verfällt 12 h nach dem letzten Lebenszeichen des Hauptgeräts
+const SYNC_MAX_ROOMS = 40;
+const SYNC_MAX_PEERS = 30;       // Zuschauer-Geräte pro Raum

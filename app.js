@@ -33,12 +33,14 @@
   // ---------- Zustand ----------
   let songs = [], segs = [], songStart = [], total = 0, textBlocks = [];
   let t = 0, playing = false, cur = 0, rampStart = 0, holdUntil = 0;
-  let userScroll = false, userTimer = 0, lastSet = -1, lastTs = 0, wakeLock = null;
+  let userScroll = false, userTimer = 0, lastSet = -1, lastTs = 0, wakeLock = null, lastRate = 0;
 
   // ---------- Laden ----------
   // Online (index.php mit Anmeldung) kommen Noten und Liste über f.php, lokal direkt.
   const ROOT = document.documentElement;
   const PROTECTED = ROOT.dataset.protected === '1', HAS_API = ROOT.dataset.api === '1';
+  const WATCH = ROOT.dataset.watch || '';       // Zuschauer (QR-Code „Gemeinsam spielen“): nur ansehen
+  if (WATCH) body.classList.add('watching');
   const asset = (p) => PROTECTED && !/^(blob:|data:)/.test(p) ? 'f.php?p=' + encodeURIComponent(p) : p;
   window.WLasset = asset;
   async function api(action, fields) {
@@ -72,9 +74,12 @@
     $('#plName').textContent = currentPl().name;
     $('#btnUpload').hidden = !canUpload;
     $('#logout').hidden = !PROTECTED;
+    $('#btnShare').hidden = !HAS_API;
     jump(h >= 1 && h <= songs.length ? h - 1 : 0, false);
     requestAnimationFrame(tick);
+    if (WATCH) { window.WLSync && WLSync.watch(WATCH); return; }
     window.WLHome && WLHome.start(!(h >= 1));
+    window.WLSync && WLSync.resume();
   }
 
   // ---------- Playlists ----------
@@ -213,7 +218,62 @@
     setPlaylist, savePlaylist, deletePlaylist,
     shared: () => !!serverPl, hasApi: () => HAS_API, canUpload: () => canUpload, needAdmin: () => needAdmin,
     asset, preview: startPreview, endPreview,
+    sync: { cfg: syncCfg, pos: syncPos, applyCfg, follow: (p) => { fpos = p; }, toast, watch: WATCH },
   };
+
+  // ---------- Gemeinsam spielen (sync.js) ----------
+  // Ausgetauscht wird nicht die Pixel-Position (jedes Gerät hat eine andere Breite/Zoom), sondern
+  // „Segment Nr. + Anteil darin“ und die aktuelle Geschwindigkeit. Die Segmente sind auf allen
+  // Geräten gleich, wenn Liederliste, Strophen, Tempo und Ansicht gleich sind (das ist die "cfg").
+  function syncCfg() {
+    if (preview || !songs.length) return null;
+    return {
+      ids: songs.map((s) => s.id), name: currentPl().name, orig: opt.orig,
+      verses: Object.fromEntries(songs.filter((s) => s.flow.length > 1).map((s) => [s.id, versesOf(s)])),
+      speeds: Object.fromEntries(songs.map((s, i) => [s.id, pctOf(i)])),
+    };
+  }
+  function syncPos() {
+    if (preview || !segs.length) return null;
+    // läuft die Hauptschleife gerade nicht (Seite im Hintergrund), steht das Blatt
+    const auto = playing && !userScroll && performance.now() - lastTs < 300;
+    const tt = playing && !userScroll ? t : tAt(scroller.scrollTop + anchorPx());
+    let k = segs.findIndex((x) => tt < x.t0 + x.dur); if (k < 0) k = segs.length - 1;
+    const s = segs[k];
+    return { seg: k, f: Math.round(Math.min(1, Math.max(0, (tt - s.t0) / s.dur)) * 1e4) / 1e4, rate: auto ? Math.round(lastRate * 1000) / 1000 : 0 };
+  }
+  // Zuschauer: Liederliste, Strophen, Tempo und Ansicht vom Hauptgerät übernehmen (nicht speichern)
+  async function applyCfg(c) {
+    let byId = new Map(library.map((x) => [x.id, x]));
+    if (c.ids.some((id) => !byId.has(id))) {          // neu hochgeladenes Lied? Liste neu holen
+      library = builtin.concat(await fetchUploads());
+      byId = new Map(library.map((x) => [x.id, x]));
+    }
+    const list = c.ids.map((id) => byId.get(id)).filter(Boolean);
+    if (!list.length) return;
+    songs = list.map((x, k) => ({ ...x, n: k + 1 }));
+    verseSel = c.verses || {}; songSpeed = c.speeds || {}; opt.orig = !!c.orig;
+    renderSheet(); layout(); buildList();
+    $('#plName').textContent = c.name || '';
+    followT = null; shownSeg = null; $('#textPanel').dataset.key = '';
+    if (cur >= songs.length) cur = 0;
+    setCur(cur);
+  }
+  // Zuschauer: weich dem Hauptgerät hinterher (kleine Abweichungen in ~0,35 s aufholen, große springen)
+  let fpos = null, followT = null;
+  const tOfPos = (p) => { const s = segs[Math.min(p.seg, segs.length - 1)]; return s ? s.t0 + s.dur * p.f : 0; };
+  function followStep(dt) {
+    if (!fpos || !segs.length) return;
+    const el = Math.min(2, Math.max(0, (performance.now() - fpos.at) / 1000));
+    const target = Math.min(total, tOfPos(fpos) + fpos.rate * el);
+    if (followT == null || Math.abs(target - followT) > 4) followT = target;
+    else followT += fpos.rate * dt + (target - followT) * (1 - Math.exp(-dt / 0.35));
+    t = Math.max(0, Math.min(total, followT));
+    const i = songAt(t);
+    if (i !== cur) { setCur(i); if (fpos.rate > 0) flashTitle(); }
+    body.classList.toggle('playing', fpos.rate > 0);
+    setScroll(yAt(t) - anchorPx());
+  }
 
   const keyOf = (s) => s.id || s.title;                  // Speicher-Schlüssel je Lied
   const versesOf = (s) => {
@@ -337,14 +397,16 @@
   // ---------- Hauptschleife ----------
   function tick(ts) {
     const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0; lastTs = ts;
-    if (playing && !userScroll && segs.length) {
+    lastRate = 0;
+    if (WATCH) followStep(dt);
+    else if (playing && !userScroll && segs.length) {
       // weicher Anlauf: sofort Bewegung, nach RAMP_MS volles Tempo
       const r = Math.max(0, Math.min(1, (ts - rampStart) / RAMP_MS));
       let rate = ts < holdUntil ? 0 : 0.2 + 0.8 * r * r * (3 - 2 * r);
       // vor dem nächsten Lied abbremsen, anhalten, dann weich weiter
       const stop = cur + 1 < songs.length ? musicT(cur + 1) : Infinity;
       if (stop - t < SLOW_SEC) rate *= Math.max(0.12, (stop - t) / SLOW_SEC);
-      t += dt * rate;
+      t += dt * rate; lastRate = rate;
       if (t >= stop) {
         t = stop; setCur(cur + 1);
         if (opt.stop) setPlaying(false);
@@ -499,7 +561,7 @@
   let tapStart = null, lastTap = null;
   scroller.addEventListener('pointerdown', (e) => { tapStart = { x: e.clientX, y: e.clientY, t: Date.now() }; });
   scroller.addEventListener('pointerup', (e) => {
-    if (!tapStart) return;
+    if (!tapStart || WATCH) return;
     const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y), short = Date.now() - tapStart.t < 300;
     tapStart = null;
     if (moved > 12 || !short || pinch) { lastTap = null; return; }
@@ -553,7 +615,7 @@
 
   // Tastatur (für Bluetooth-Tastatur / Fußpedal)
   addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    if (e.target.tagName === 'INPUT' || WATCH) return;
     const k = e.key;
     if (k === ' ' || k === 'k') { e.preventDefault(); setPlaying(!playing); }
     else if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); goNext(); }
@@ -629,7 +691,7 @@
   }, { passive: true });
   // Wischen vom linken Rand öffnet es
   let edge = null;
-  addEventListener('touchstart', (e) => { const x = e.touches[0].clientX; edge = x < 28 && !body.classList.contains('drawer') ? { x, y: e.touches[0].clientY } : null; }, { passive: true });
+  addEventListener('touchstart', (e) => { const x = e.touches[0].clientX; edge = !WATCH && x < 28 && !body.classList.contains('drawer') ? { x, y: e.touches[0].clientY } : null; }, { passive: true });
   addEventListener('touchmove', (e) => {
     if (!edge) return;
     const dx = e.touches[0].clientX - edge.x, dy = e.touches[0].clientY - edge.y;

@@ -17,6 +17,15 @@
  *  POST api.php?action=delete  (password, id)       → Lied löschen
  *
  * Gespeichert wird in data/uploads.json und data/uploads/<id>/<n>.jpg|png|webp.
+ *
+ *  Gemeinsam spielen (ein Hauptgerät führt, andere sehen zu; Daten laufen sonst direkt per WebRTC):
+ *  POST api.php?action=share_open                         → Raum öffnen, liefert room, token (für den QR-Code), key
+ *  POST api.php?action=share_host  (room, key, state?, answers?) → Lebenszeichen, Stand ablegen, Antworten
+ *                                                            für die Verbindungen; liefert offene Anfragen
+ *  POST api.php?action=share_peer  (room, pid, mode, offer?) → Zuschauer: Verbindungsanfrage/Lebenszeichen,
+ *                                                            liefert Antwort des Hauptgeräts und den letzten Stand
+ *  POST api.php?action=share_close (room, key)            → Raum schließen
+ *  Alle Anfragen sind sofort fertig (kein Long-Polling), damit keine PHP-Prozesse offen bleiben.
  */
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
@@ -99,7 +108,9 @@ function num($v, float $min, float $max): float {
 }
 
 $action = (string)($_GET['action'] ?? '');
-if (!auth_ok()) fail('Bitte anmelden.', 401);
+// Zuschauer (QR-Code) dürfen nur lesen; share_peer prüft seinen Raum weiter unten selbst
+if ($action === 'list' || $action === 'playlists') { if (!can_read()) fail('Bitte anmelden.', 401); }
+elseif ($action !== 'share_peer' && !auth_ok()) fail('Bitte anmelden.', 401);
 if ($action === 'list') out(['ok' => true, 'upload' => can_upload(), 'needAdmin' => !site_protected()] + db_read());
 if ($action === 'playlists') out(['ok' => true] + db_read('playlists'));
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('POST erwartet.', 405);
@@ -278,6 +289,78 @@ case 'pldelete':
         $db['playlists'] = array_values(array_filter($db['playlists'], fn($pl) => $pl['id'] !== $pid));
     }, 'playlists');
     out(['ok' => true]);
+
+case 'share_open':
+    $dir = sync_dir();
+    $files = glob($dir . '/*.json') ?: [];
+    foreach ($files as $f) if (filemtime($f) < time() - SYNC_TTL) @unlink($f);   // alte Räume aufräumen
+    if (count(glob($dir . '/*.json') ?: []) >= SYNC_MAX_ROOMS) fail('Zu viele offene Räume. Bitte später noch einmal.');
+    do { $room = substr(bin2hex(random_bytes(4)), 0, 6); } while (is_file(room_file($room)));
+    $token = bin2hex(random_bytes(8)); $key = bin2hex(random_bytes(16));
+    file_put_contents(room_file($room), json_encode(['token' => $token, 'key' => hash('sha256', $key), 'created' => time(),
+        'seen' => time(), 'state' => null, 'stateAt' => 0, 'peers' => new stdClass()]), LOCK_EX);
+    out(['ok' => true, 'room' => $room, 'token' => $token, 'key' => $key]);
+
+case 'share_host':
+case 'share_close':
+    $room = (string)($_POST['room'] ?? '');
+    if (!valid_room($room)) fail('Ungültiger Raum.');
+    $key = hash('sha256', (string)($_POST['key'] ?? ''));
+    if ($action === 'share_close') {
+        $d = room_read($room);
+        if ($d && hash_equals($d['key'], $key)) @unlink(room_file($room));
+        out(['ok' => true]);
+    }
+    $state = null;
+    if (isset($_POST['state'])) {
+        if (strlen((string)$_POST['state']) > 100000) fail('Zu groß.');
+        $state = json_decode((string)$_POST['state'], true);
+    }
+    $answers = json_decode((string)($_POST['answers'] ?? '{}'), true);
+    $res = room_update($room, function (&$d) use ($key, $state, $answers) {
+        if (!hash_equals($d['key'], $key)) return 'denied';
+        $d['seen'] = time();
+        if (is_array($state)) { $d['state'] = $state; $d['stateAt'] = microtime(true); }
+        if (!is_array($d['peers'])) $d['peers'] = [];
+        if (is_array($answers)) foreach ($answers as $pid => $sdp) {
+            if (isset($d['peers'][$pid]) && is_string($sdp) && strlen($sdp) < 20000) $d['peers'][$pid]['answer'] = $sdp;
+        }
+        $offers = []; $pollers = 0;
+        foreach ($d['peers'] as $pid => $p) {
+            if (($p['seen'] ?? 0) < time() - 45) { unset($d['peers'][$pid]); continue; }   // Gerät weg
+            if (!empty($p['offer']) && empty($p['answer'])) $offers[] = ['pid' => $pid, 'sdp' => $p['offer']];
+            if (($p['mode'] ?? '') === 'poll') $pollers++;
+        }
+        if (!$d['peers']) $d['peers'] = new stdClass();
+        return ['offers' => $offers, 'pollers' => $pollers];
+    });
+    if ($res === null) out(['ok' => true, 'ended' => true]);
+    if ($res === 'denied') fail('Kein Zugriff auf diesen Raum.', 403);
+    out(['ok' => true] + $res);
+
+case 'share_peer':
+    $room = (string)($_POST['room'] ?? '');
+    if (!valid_room($room)) fail('Ungültiger Raum.');
+    if (!auth_ok() && view_room() !== $room) fail('Bitte anmelden.', 401);
+    $pid = (string)($_POST['pid'] ?? '');
+    if (!preg_match('/^v[a-z0-9]{8}$/', $pid)) fail('Ungültige Geräte-ID.');
+    $mode = in_array($_POST['mode'] ?? '', ['rtc', 'poll', 'wait'], true) ? $_POST['mode'] : 'wait';
+    $offer = (string)($_POST['offer'] ?? '');
+    if (strlen($offer) > 20000) fail('Zu groß.');
+    $res = room_update($room, function (&$d) use ($pid, $mode, $offer) {
+        if (!is_array($d['peers'])) $d['peers'] = [];
+        if (!isset($d['peers'][$pid]) && count($d['peers']) >= SYNC_MAX_PEERS) return 'full';
+        $p = $d['peers'][$pid] ?? [];
+        $p['seen'] = time(); $p['mode'] = $mode;
+        if ($offer !== '') { $p['offer'] = $offer; unset($p['answer']); }
+        $d['peers'][$pid] = $p;
+        return ['answer' => $p['answer'] ?? null, 'state' => $d['state'],
+                'age' => $d['stateAt'] ? max(0, microtime(true) - $d['stateAt']) : null,
+                'host' => $d['seen'] > time() - 20];
+    });
+    if ($res === null) out(['ok' => true, 'ended' => true]);
+    if ($res === 'full') fail('Es sind schon zu viele Geräte verbunden.');
+    out(['ok' => true] + $res);
 
 default:
     fail('Unbekannte Aktion.');

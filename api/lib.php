@@ -50,6 +50,60 @@ function cookie_path(): string {
     return rtrim($dir, '/') . '/';
 }
 
+// ---------- Gemeinsam spielen: Räume und Zuschauer-Zugang ----------
+// Das Hauptgerät öffnet einen Raum (data/sync/<raum>.json). Der QR-Code enthält Raum + Schlüssel;
+// wer ihn scannt, bekommt ein eigenes Cookie "wl_view", das nur zum Ansehen dieses Raums reicht.
+function sync_dir(): string {
+    ensure_data();
+    $d = DATA_DIR . '/sync';
+    if (!is_dir($d)) @mkdir($d, 0755);
+    return $d;
+}
+function valid_room($r): bool { return is_string($r) && (bool)preg_match('/^[a-z0-9]{6}$/', $r); }
+function room_file(string $room): string { return sync_dir() . "/$room.json"; }
+function room_read(string $room): ?array {
+    $f = room_file($room);
+    if (!is_file($f)) return null;
+    $d = json_decode((string)file_get_contents($f), true);
+    return is_array($d) ? $d : null;
+}
+/** Lesen-Ändern-Schreiben eines Raums unter Dateisperre; null = Raum gibt es nicht (mehr). */
+function room_update(string $room, callable $fn) {
+    $f = room_file($room);
+    if (!is_file($f)) return null;
+    $h = @fopen($f, 'c+');
+    if (!$h) return null;
+    flock($h, LOCK_EX);
+    try {
+        $d = json_decode((string)stream_get_contents($h), true);
+        if (!is_array($d)) return null;
+        $res = $fn($d);
+        ftruncate($h, 0); rewind($h);
+        fwrite($h, json_encode($d, JSON_UNESCAPED_SLASHES));
+        fflush($h);
+        return $res;
+    } finally {
+        flock($h, LOCK_UN); fclose($h);
+    }
+}
+/** Raum aus dem Zuschauer-Cookie (Signatur gültig, Raum muss nicht mehr offen sein); sonst ''. */
+function view_room(): string {
+    $c = (string)($_COOKIE['wl_view'] ?? '');
+    if (!preg_match('/^(\d{10})\.([a-z0-9]{6})\.([a-f0-9]{64})$/', $c, $m)) return '';
+    if ((int)$m[1] < time()) return '';
+    return hash_equals(hash_hmac('sha256', 'view|' . $m[1] . '|' . $m[2], auth_key()), $m[3]) ? $m[2] : '';
+}
+/** Zuschauer mit gültigem Cookie für einen Raum, der noch offen ist. */
+function view_ok(): bool { $r = view_room(); return $r !== '' && is_file(room_file($r)); }
+function view_set(string $room): void {
+    $exp = time() + SYNC_TTL;
+    $val = $exp . '.' . $room . '.' . hash_hmac('sha256', 'view|' . $exp . '|' . $room, auth_key());
+    setcookie('wl_view', $val, ['expires' => $exp, 'path' => cookie_path(), 'secure' => is_https(),
+                                'httponly' => true, 'samesite' => 'Lax']);
+}
+/** Lesen dürfen: Freunde (angemeldet) und Zuschauer eines offenen Raums. */
+function can_read(): bool { return auth_ok() || view_ok(); }
+
 // ---------- Drosselung bei falschen Passwörtern ----------
 function throttle_file(): string {
     ensure_data();

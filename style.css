@@ -485,3 +485,40 @@ body.modal-open .ui { visibility: hidden; }
 #previewBar button { padding: 10px 16px; border-radius: 999px; background: #fff; color: var(--berry); font-weight: 700; font-size: 15px; }
 body.previewing #previewBar { display: flex; }
 body.editing #previewBar, body.modal-open #previewBar { display: none; }
+
+/* ---------- Gemeinsam spielen ---------- */
+.dfoot .home-btn[hidden] { display: none; }
+#sharePill { display: none; position: fixed; z-index: 21; left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(var(--safe-b) + 96px);
+  align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 10px; border-radius: 999px; background: var(--glass); color: var(--gold);
+  font-weight: 700; font-size: 14px; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: opacity .4s; }
+#sharePill svg { width: 22px; height: 22px; }
+body.sharing #sharePill { display: flex; }
+body.playing:not(.active) #sharePill { opacity: .45; }
+body.previewing #sharePill, body.editing #sharePill, body.modal-open #sharePill { display: none; }
+.share-box .home-head h1 { font-size: 24px; }
+.share-box p { font-size: 16px; line-height: 1.45; margin: 0 0 12px; }
+.share-box .hint { font-size: 14px; opacity: .65; }
+.share-go { justify-content: center; padding: 18px; margin-top: 8px; }
+.share-box .err { color: var(--berry); font-size: 14px; min-height: 1em; margin-top: 10px; }
+#shareQr { width: min(300px, 72vw); margin: 4px auto 14px; padding: 10px; background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+#shareQr svg { display: block; width: 100%; height: auto; }
+.share-url { text-align: center; font-size: 13px !important; opacity: .7; word-break: break-all; }
+#shareStatus { text-align: center; font-weight: 600; }
+.share-btns { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
+#shareEnd.armed { background: var(--berry); color: #fff; }
+
+/* Zuschauer-Gerät: nur Noten, keine Bedienung (Zoom und Vollbild bleiben) */
+#watchBar { display: none; position: fixed; z-index: 21; left: calc(14px + env(safe-area-inset-left, 0px)); bottom: calc(var(--safe-b) + 14px);
+  align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 12px; border-radius: 999px; background: var(--glass); color: #fff;
+  font-size: 13px; font-weight: 600; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; }
+#watchBar i { width: 9px; height: 9px; border-radius: 50%; background: #8a8a8a; }
+#watchBar.rtc i { background: #5fd07a; box-shadow: 0 0 0 3px rgba(95,208,122,.25); }
+#watchBar.poll i { background: var(--gold); }
+#watchBar.wait i, #watchBar.end i { background: var(--berry); }
+body.watching #watchBar { display: flex; }
+body.watching #btnList, body.watching #btnPlay, body.watching #speedCtl, body.watching #sharePill { display: none; }
+body.watching #scroller { overflow-y: hidden; }
+body.playing.watching:not(.active) #watchBar { opacity: .6; }
+/* über dem eingeblendeten Strophentext */
+body.text-on #sharePill { bottom: calc(var(--safe-b) + 96px + var(--tp-h)); }
+body.text-on #watchBar { bottom: calc(var(--safe-b) + 14px + var(--tp-h)); }

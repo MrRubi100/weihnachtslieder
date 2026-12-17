@@ -8,7 +8,7 @@ $p = (string)($_GET['p'] ?? '');
 if (!preg_match('#^(scores/[\w-]+\.webp|data/uploads/[a-z0-9]{10}/[\w-]+\.(?:jpg|png|webp)|songs\.json)$#', $p)) {
     http_response_code(404); exit;
 }
-if (!auth_ok()) { http_response_code(403); exit; }
+if (!can_read()) { http_response_code(403); exit; }
 $file = __DIR__ . '/' . $p;
 if (!is_file($file)) { http_response_code(404); exit; }
 
