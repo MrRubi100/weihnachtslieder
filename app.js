@@ -367,8 +367,8 @@
       if (m.text) {
         const v = m.song.views[m.text.view], [y0, y1, x0, x1] = v.text[m.text.idx];
         const c = crop(v, y0, y1, x0, x1, 'tclip');
-        // Platz bis knapp über die Lesemarke
-        const maxH = Math.max(70, anchorPx() - 76 - 60), maxW = Math.min(innerWidth * 0.92, 760);
+        // unten über die volle Breite, höchstens ein knappes Drittel der Höhe (darüber laufen die Noten)
+        const maxH = Math.max(80, innerHeight * 0.28 - 40), maxW = innerWidth - 32;
         const ar = (x1 - x0) / (y1 - y0);
         c.style.width = Math.min(maxW, maxH * ar) + 'px';
         const lab = document.createElement('div'); lab.className = 'tlabel'; lab.textContent = m.verse;
@@ -376,7 +376,10 @@
       }
     }
     panel.classList.toggle('on', !!m.text);
+    body.classList.toggle('text-on', !!m.text);
   }
+  // Höhe des eingeblendeten Texts: Knöpfe und Tempo-Regler weichen nach oben aus
+  if (window.ResizeObserver) new ResizeObserver(() => body.style.setProperty('--tp-h', $('#textPanel').offsetHeight + 'px')).observe($('#textPanel'));
   function setScroll(y) {
     lastSet = y;
     if (Math.abs(scroller.scrollTop - y) >= 0.5) scroller.scrollTop = y;
@@ -635,7 +638,7 @@
   $('#optOrig').addEventListener('change', (e) => { opt.orig = e.target.checked; store.set('orig', opt.orig); rerender(); buildList(); });
 
   let rz = 0;
-  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { applyOpts(); relayoutKeep(); }, 150); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { applyOpts(); relayoutKeep(); shownSeg = null; $('#textPanel').dataset.key = ''; }, 150); });
 
   // ---------- Zoom (Notenbreite in % der Bildschirmbreite) ----------
   // Automatisch: Querformat so, dass eine Seite nicht riesig wird; Hochformat volle Breite.
