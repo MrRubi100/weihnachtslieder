@@ -31,7 +31,7 @@
   let rec = [];                                  // empfohlenes Tempo je Lied in % (aus den Schätzungen)
 
   // ---------- Zustand ----------
-  let songs = [], segs = [], songStart = [], total = 0;
+  let songs = [], segs = [], songStart = [], total = 0, textBlocks = [];
   let t = 0, playing = false, cur = 0, rampStart = 0, holdUntil = 0;
   let userScroll = false, userTimer = 0, lastSet = -1, lastTs = 0, wakeLock = null;
 
@@ -266,7 +266,7 @@
             const sumH = v.sys.reduce((a, [p, q]) => a + q - p, 0);
             const el = crop(v, y0, y1, 0, v.w, 'clip part');
             const tag = [multi ? label : '', it.line && (multi || s.flow[0].items.some((x) => x.line > 1)) ? `${it.line}. Textzeile` : '',
-              f.text && !(s.uploadId && it.hint === 'Refrain') ? 'Text oben ↑' : '', it.hint || ''].filter(Boolean);
+              f.text && !(s.uploadId && it.hint === 'Refrain') ? 'Text unten ↓' : '', it.hint || ''].filter(Boolean);
             if (tag.length) {
               const b = document.createElement('span'); b.className = 'tag'; b.textContent = tag.join(' · ');
               el.appendChild(b);
@@ -304,6 +304,15 @@
       });
     });
     total = acc;
+    // Strophen mit eingeblendetem Text: Bereich von Strophenkopf bis letzte Zeile
+    textBlocks = [];
+    for (const sg of segs) {
+      const m = sg.meta; if (!m || !m.verse) continue;
+      let b = textBlocks[textBlocks.length - 1];
+      if (!b || b.song !== sg.song || b.verse !== m.verse) textBlocks.push(b = { song: sg.song, verse: m.verse, y0: sg.y0, y1: sg.y1, text: null });
+      b.y1 = sg.y1; if (!b.text && m.text) b.text = m.text;
+    }
+    textBlocks = textBlocks.filter((b) => b.text);
   }
   // Neu aufbauen (Strophenwahl, Ansicht) und dabei im aktuellen Lied bleiben
   function rerender() {
@@ -345,6 +354,7 @@
       setScroll(yAt(t) - anchorPx());
     }
     updateVerseUI();
+    updateTextPanel();
     requestAnimationFrame(tick);
   }
   // ---------- Strophen-Anzeige + eingeblendeter Strophentext ----------
@@ -361,22 +371,34 @@
     badge.querySelector('b').textContent = main;
     badge.querySelector('span').textContent = sub;
     badge.classList.toggle('on', !!(main || sub) && !opt.orig);
-    const key = m.text ? `${sg.song}:${m.text.view}:${m.text.idx}` : '';
+  }
+  // Strophentext unten: die Strophe an der Lesemarke, sonst schon die nächste,
+  // sobald sie mindestens zur Hälfte zu sehen ist (zum Vorauslesen)
+  function updateTextPanel() {
+    const panel = $('#textPanel'), top = scroller.scrollTop, H = scroller.clientHeight, ym = top + anchorPx();
+    let b = null;
+    if (!opt.orig) {
+      b = textBlocks.find((x) => ym >= x.y0 && ym < x.y1)
+        || textBlocks.find((x) => x.y0 >= ym && Math.min(x.y1, top + H) - Math.max(x.y0, top) >= 0.5 * Math.min(x.y1 - x.y0, H))
+        || null;
+    }
+    const key = b ? `${b.song}:${b.verse}:${b.text.view}:${b.text.idx}` : '';
     if (panel.dataset.key !== key) {
-      panel.dataset.key = key; panel.textContent = '';
-      if (m.text) {
-        const v = m.song.views[m.text.view], [y0, y1, x0, x1] = v.text[m.text.idx];
+      panel.dataset.key = key;
+      if (b) {
+        panel.textContent = '';
+        const v = songs[b.song].views[b.text.view], [y0, y1, x0, x1] = v.text[b.text.idx];
         const c = crop(v, y0, y1, x0, x1, 'tclip');
         // unten über die volle Breite, höchstens ein knappes Drittel der Höhe (darüber laufen die Noten)
         const maxH = Math.max(80, innerHeight * 0.28 - 40), maxW = innerWidth - 32;
         const ar = (x1 - x0) / (y1 - y0);
         c.style.width = Math.min(maxW, maxH * ar) + 'px';
-        const lab = document.createElement('div'); lab.className = 'tlabel'; lab.textContent = m.verse;
+        const lab = document.createElement('div'); lab.className = 'tlabel'; lab.textContent = b.verse;
         panel.append(lab, c);
       }
     }
-    panel.classList.toggle('on', !!m.text);
-    body.classList.toggle('text-on', !!m.text);
+    panel.classList.toggle('on', !!b);
+    body.classList.toggle('text-on', !!b);
   }
   // Höhe des eingeblendeten Texts: Knöpfe und Tempo-Regler weichen nach oben aus
   if (window.ResizeObserver) new ResizeObserver(() => body.style.setProperty('--tp-h', $('#textPanel').offsetHeight + 'px')).observe($('#textPanel'));
