@@ -110,6 +110,7 @@
     store.set('playlists', localPl().filter((p) => p.id !== id));
   }
   function setPlaylist(id, play = true) {
+    endPreview(true);
     if (playing) setPlaying(false);
     songs = resolvePl(id); store.set('pl', activePl);
     renderSheet(); layout(); buildList();
@@ -128,27 +129,72 @@
       return (d.songs || []).filter((u) => u.views && u.views.length).map((u, k) => fromUpload(u, builtin.length + k + 1));
     } catch { return []; }
   }
-  // Upload-Format → internes Format (Zeilen in Pixeln, Ablauf aus "plan")
+  // Upload-Format → internes Format (Zeilen in Pixeln, Ablauf aus "plan" und den Zeilen-Einstellungen)
+  //  views[k].sys   = [[y0,y1], …] Anteile 0..1 (Notenzeilen der Seite)
+  //  views[k].rows  = [{rep, refrain, only}, …] je Notenzeile: wie oft, Refrain?, nur in bestimmten Strophen
+  //  views[k].texts = [[x0,y0,x1,y1,strophe], …] markierte Strophentexte (werden oben eingeblendet)
+  //  plan = {verses, seq?, refrain?}  (seq/refrain: alte Schreibweise mit Zeilennummern, geht weiter)
   function fromUpload(u, n) {
     const views = u.views.map((v) => ({
-      src: v.src, w: v.w, h: v.h, sec: 60, text: [],
+      src: v.src, w: v.w, h: v.h, sec: 60,
       sys: (v.sys && v.sys.length ? v.sys : [[0, 1]]).map(([a, b]) => [Math.round(a * v.h), Math.round(b * v.h)]),
+      text: (v.texts || []).map(([x0, y0, x1, y1]) => [Math.round(y0 * v.h), Math.round(y1 * v.h), Math.round(x0 * v.w), Math.round(x1 * v.w)]),
     }));
-    const lines = [];
-    views.forEach((v, vi) => v.sys.forEach((_, k) => lines.push({ view: vi, sys: k })));
+    const lines = [], textOf = {};
+    views.forEach((v, vi) => v.sys.forEach((_, k) => lines.push({ view: vi, sys: k, set: (u.views[vi].rows || [])[k] || {} })));
+    u.views.forEach((v, vi) => (v.texts || []).forEach((t, idx) => { if (!textOf[t[4]]) textOf[t[4]] = { view: vi, idx }; }));
     const p = u.plan || {};
     const pick = (nums) => nums.map((x) => lines[x - 1]).filter(Boolean);
-    const seq = p.seq && p.seq.length ? pick(p.seq) : lines;
+    const base = p.seq && p.seq.length ? pick(p.seq)
+      : lines.flatMap((l) => Array(Math.max(1, Math.min(8, l.set.rep || 1))).fill(l));
     const refrain = pick(p.refrain || []);
-    const nv = Math.max(1, p.verses || 1);
+    const nv = Math.max(1, p.verses || 1, ...Object.keys(textOf).map(Number));
     const flow = [];
     for (let k = 1; k <= nv; k++) {
-      const items = seq.map((l) => ({ ...l, ...(nv > 1 ? { line: k } : {}) }));
-      refrain.forEach((l) => items.push({ ...l, hint: 'Refrain' }));
-      flow.push({ v: String(k), items });
+      const items = [];
+      base.forEach((l) => {
+        if (Array.isArray(l.set.only) && !l.set.only.includes(k)) return;
+        if (l.set.refrain) items.push({ view: l.view, sys: l.sys, hint: 'Refrain' });
+        else items.push({ view: l.view, sys: l.sys, ...(nv > 1 && !textOf[k] ? { line: k } : {}) });
+      });
+      refrain.forEach((l) => items.push({ view: l.view, sys: l.sys, hint: 'Refrain' }));
+      if (items.length) flow.push({ v: String(k), items, ...(textOf[k] ? { text: textOf[k] } : {}) });
     }
+    if (!flow.length) flow.push({ v: '1', items: lines.map((l) => ({ view: l.view, sys: l.sys })) });
     return { n, id: 'u-' + u.id, uploadId: u.id, upload: true, title: u.title, by: u.by || '', voices: 'eigene Noten', speed: u.speed || 100, views, flow, raw: u };
   }
+  // ---------- Vorschau aus dem Editor (Entwurf, noch nicht hochgeladen) ----------
+  let preview = null;
+  function startPreview(u, onExit) {
+    if (playing) setPlaying(false);
+    if (!preview) preview = { back: cur };
+    preview.onExit = onExit;
+    delete songSpeed['u-preview']; store.set('speedAbs', songSpeed);
+    const s = fromUpload({ ...u, id: 'preview' }, 1);
+    s.upload = false;                                 // kein Bearbeiten-Knopf im Verzeichnis
+    songs = [s];
+    body.classList.add('previewing');
+    renderSheet(); layout(); buildList();
+    $('#plName').textContent = 'Vorschau';
+    jump(0, false);
+    setTimeout(() => setPlaying(true), 400);
+  }
+  // quiet = ohne zurück in den Editor (z. B. wenn eine Playlist gewählt wurde)
+  function endPreview(quiet) {
+    if (!preview) return;
+    const p = preview, speed = pctOf(0);
+    preview = null;
+    if (playing) setPlaying(false);
+    delete songSpeed['u-preview']; store.set('speedAbs', songSpeed);
+    body.classList.remove('previewing');
+    if (quiet) return;
+    songs = resolvePl(activePl);
+    renderSheet(); layout(); buildList();
+    $('#plName').textContent = currentPl().name;
+    jump(Math.min(p.back, songs.length - 1), false);
+    p.onExit && p.onExit({ speed });
+  }
+  $('#btnPreviewEnd').onclick = () => endPreview(false);
   // Schnittstelle für Editor und Startseite
   window.WL = {
     async reload(focusUploadId) {
@@ -166,7 +212,7 @@
     library: () => library, playlists: allPlaylists, current: currentPl,
     setPlaylist, savePlaylist, deletePlaylist,
     shared: () => !!serverPl, hasApi: () => HAS_API, canUpload: () => canUpload, needAdmin: () => needAdmin,
-    asset,
+    asset, preview: startPreview, endPreview,
   };
 
   const keyOf = (s) => s.id || s.title;                  // Speicher-Schlüssel je Lied
@@ -220,12 +266,12 @@
             const sumH = v.sys.reduce((a, [p, q]) => a + q - p, 0);
             const el = crop(v, y0, y1, 0, v.w, 'clip part');
             const tag = [multi ? label : '', it.line && (multi || s.flow[0].items.some((x) => x.line > 1)) ? `${it.line}. Textzeile` : '',
-              f.text ? 'Text oben ↑' : '', it.hint || ''].filter(Boolean);
+              f.text && !(s.uploadId && it.hint === 'Refrain') ? 'Text oben ↑' : '', it.hint || ''].filter(Boolean);
             if (tag.length) {
               const b = document.createElement('span'); b.className = 'tag'; b.textContent = tag.join(' · ');
               el.appendChild(b);
             }
-            el._meta = { dur: v.sec * (y1 - y0) / sumH, verse: multi ? label : '', line: it.line, hint: it.hint, text: f.text, song: s };
+            el._meta = { dur: v.sec * (y1 - y0) / sumH, verse: multi ? label : '', line: it.line, hint: it.hint, text: s.uploadId && it.hint === 'Refrain' ? null : f.text, song: s };
             sec.appendChild(el);
           });
         });

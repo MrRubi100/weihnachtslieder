@@ -187,6 +187,42 @@ case 'save':
             }
             unset($v);
         }
+        // Einstellungen je Notenzeile: [{rep:1..8, refrain:bool, only:[Strophen]}] (only fehlt = alle, [] = übersprungen)
+        if (isset($in['rows']) && is_array($in['rows'])) {
+            foreach ($s['views'] as $k => &$v) {
+                $rows = $in['rows'][$k] ?? null;
+                $clean = []; $any = false;
+                foreach (array_slice(is_array($rows) ? $rows : [], 0, 40) as $r) {
+                    $o = [];
+                    if (is_array($r)) {
+                        if (isset($r['rep']) && (int)$r['rep'] > 1) $o['rep'] = min(8, (int)$r['rep']);
+                        if (!empty($r['refrain'])) $o['refrain'] = true;
+                        if (isset($r['only']) && is_array($r['only'])) {
+                            $o['only'] = array_values(array_unique(array_filter(array_map('intval', array_slice($r['only'], 0, 20)), fn($x) => $x >= 1 && $x <= 20)));
+                        }
+                    }
+                    if ($o) $any = true;
+                    $clean[] = (object)$o;
+                }
+                if ($any) $v['rows'] = $clean; else unset($v['rows']);
+            }
+            unset($v);
+        }
+        // markierte Strophentexte je Seite: [[x0,y0,x1,y1,strophe], …] als Anteil 0..1
+        if (isset($in['texts']) && is_array($in['texts'])) {
+            foreach ($s['views'] as $k => &$v) {
+                $list = $in['texts'][$k] ?? null;
+                $clean = [];
+                foreach (array_slice(is_array($list) ? $list : [], 0, 20) as $t) {
+                    if (!is_array($t) || count($t) !== 5) continue;
+                    [$x0, $y0, $x1, $y1] = array_map(fn($x) => round(num($x, 0, 1), 4), array_slice($t, 0, 4));
+                    $vv = (int)num($t[4], 1, 20);
+                    if ($x1 - $x0 > 0.01 && $y1 - $y0 > 0.005) $clean[] = [$x0, $y0, $x1, $y1, $vv];
+                }
+                if ($clean) $v['texts'] = $clean; else unset($v['texts']);
+            }
+            unset($v);
+        }
         // Ablauf: {seq:[Zeilennummern], verses:n, refrain:[Zeilennummern]}
         if (array_key_exists('plan', $in)) {
             $p = $in['plan'];

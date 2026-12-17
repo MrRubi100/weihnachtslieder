@@ -143,44 +143,70 @@
   </div>
 </div>
 
-<!-- Editor für eigene Noten -->
+<!-- Vorschau eines Entwurfs aus dem Editor -->
+<div id="previewBar"><span>Vorschau</span><button id="btnPreviewEnd">✎ Zurück zum Editor</button></div>
+
+<!-- Editor für eigene Noten: 1 Seiten → 2 Markieren → 3 Angaben -->
 <div id="editor" hidden>
   <div class="ed-box">
     <header class="ed-head">
       <h2 id="edTitle">Eigene Noten</h2>
-      <button id="edClose" class="sbtn" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <nav class="ed-steps" aria-label="Schritte">
+        <button data-step="1"><i>1</i> Seiten</button>
+        <button data-step="2"><i>2</i> Markieren</button>
+        <button data-step="3"><i>3</i> Angaben</button>
+      </nav>
+      <button id="edClose" class="sbtn" aria-label="Schließen (Entwurf bleibt gespeichert)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
-    <div class="ed-body">
-      <div class="ed-grid">
-        <label>Titel<input id="edName" type="text" maxlength="160" placeholder="z. B. Leise rieselt der Schnee"></label>
-        <label>Komponist / Info<input id="edBy" type="text" maxlength="160" placeholder="optional"></label>
-        <label>Tempo <output id="edSpeedOut">100%</output><input id="edSpeed" type="range" min="25" max="400" step="5" value="100"></label>
-        <label id="edPwRow"><span id="edPwLabel">Admin-Passwort</span><input id="edPw" type="password" autocomplete="current-password"><small id="edPwHint" class="ed-hint"></small></label>
-      </div>
-
-      <h3>Seiten <small>in der richtigen Reihenfolge</small></h3>
-      <div id="edPages" class="ed-pages"></div>
-      <label class="ed-add">＋ PDF oder Fotos hinzufügen
-        <input id="edFiles" type="file" accept="application/pdf,image/*" multiple hidden>
-      </label>
-
-      <details id="edPlanBox">
-        <summary>Wiederholungen &amp; Strophen <small>(optional)</small></summary>
-        <p class="ed-help"><b>1. Zeilen markieren:</b> Tippe auf eine Seite, um dort eine Trennlinie zwischen zwei Notenzeilen zu setzen. Tippen auf eine Linie entfernt sie. Die Zeilen werden über alle Seiten durchnummeriert.</p>
-        <div id="edCuts" class="ed-cuts"></div>
-        <p class="ed-help"><b>2. Ablauf festlegen:</b> Gib die Reihenfolge der Zeilen ein, Wiederholungen schreibst du einfach doppelt. Bei mehreren Strophen läuft der Ablauf so oft durch, und angezeigt wird jeweils „Strophe 2 · 2. Textzeile“ usw.</p>
-        <div class="ed-grid">
-          <label>Reihenfolge der Zeilen<input id="edSeq" type="text" inputmode="numeric" placeholder="leer = alle der Reihe nach, z. B. 1 1 2 3"></label>
-          <label>Anzahl Strophen<input id="edVerses" type="number" min="1" max="20" value="1"></label>
-          <label>Refrain nach jeder Strophe<input id="edRefrain" type="text" inputmode="numeric" placeholder="z. B. 4 5 (leer = kein Refrain)"></label>
+    <div class="ed-body" id="edBody">
+      <section class="ed-step" data-step="1">
+        <div class="ed-pick">
+          <label class="ed-big"><span class="ic">📄</span><b>PDF oder Bilder wählen</b><small>auch mehrere Fotos auf einmal</small>
+            <input id="edFiles" type="file" accept="application/pdf,image/*" multiple hidden></label>
+          <label class="ed-big"><span class="ic">📷</span><b>Foto aufnehmen</b><small>mit der Kamera, Seite für Seite</small>
+            <input id="edCam" type="file" accept="image/*" capture="environment" hidden></label>
         </div>
-      </details>
+        <h3>Seiten <small>in der richtigen Reihenfolge</small></h3>
+        <div id="edPages" class="ed-pages"></div>
+      </section>
+
+      <section class="ed-step" data-step="2">
+        <div class="ed-tools">
+          <div class="ed-modes" role="tablist">
+            <button data-mode="cut">✂ Zeilen trennen</button>
+            <button data-mode="set">⚙ Zeilen einstellen</button>
+            <button data-mode="text">▭ Strophentext</button>
+          </div>
+          <div class="ed-verses"><span>Strophen</span><button id="edVMinus" aria-label="Eine Strophe weniger">−</button><b id="edVN">1</b><button id="edVPlus" aria-label="Eine Strophe mehr">＋</button></div>
+        </div>
+        <p id="edHelp" class="ed-help"></p>
+        <div id="edMark" class="ed-mark"></div>
+        <details class="ed-adv">
+          <summary>Eigene Reihenfolge der Zeilen <small>(nur für Sprünge wie „Da capo“)</small></summary>
+          <p class="ed-help">Normalerweise reicht „Wiederholen“ bei den Zeilen. Hier kannst du stattdessen die ganze Reihenfolge eintippen, z. B. <b>1 2 1 3</b>. Dann gilt „Wiederholen“ nicht mehr.</p>
+          <input id="edSeq" type="text" inputmode="numeric" placeholder="leer = normale Reihenfolge">
+        </details>
+        <div id="edPanel" class="ed-panel" hidden></div>
+      </section>
+
+      <section class="ed-step" data-step="3">
+        <div class="ed-grid">
+          <label>Titel<input id="edName" type="text" maxlength="160" placeholder="z. B. Leise rieselt der Schnee"></label>
+          <label>Komponist / Info<input id="edBy" type="text" maxlength="160" placeholder="optional"></label>
+          <label>Tempo <output id="edSpeedOut">100%</output><input id="edSpeed" type="range" min="25" max="400" step="5" value="100"></label>
+        </div>
+        <label class="ed-chk"><input id="edAdmin" type="checkbox"> <span>Als Admin hochladen<small id="edAdminHint">Dann können nur Admins das Lied ändern oder löschen.</small></span></label>
+        <label id="edPwRow" class="ed-pw" hidden>Admin-Passwort<input id="edPw" type="password" autocomplete="current-password"></label>
+      </section>
       <p id="edMsg" class="ed-msg" aria-live="polite"></p>
     </div>
     <footer class="ed-foot">
-      <button id="edDelete" class="ed-btn danger" hidden>Löschen</button>
-      <span class="sp"></span>
       <button id="edCancel" class="ed-btn">Abbrechen</button>
+      <button id="edDelete" class="ed-btn danger" hidden>Lied löschen</button>
+      <span class="sp"></span>
+      <button id="edPreview" class="ed-btn">▶ Vorschau</button>
+      <button id="edBack" class="ed-btn">Zurück</button>
+      <button id="edNext" class="ed-btn primary">Weiter</button>
       <button id="edSave" class="ed-btn primary">Hochladen</button>
     </footer>
   </div>
