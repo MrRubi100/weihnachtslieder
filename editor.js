@@ -436,7 +436,9 @@
       if ($('#edSeq').value.trim()) { const w = document.createElement('p'); w.className = 'pn-note'; w.textContent = 'Hinweis: Eine eigene Reihenfolge ist eingetragen, „Wiederholen“ gilt deshalb nicht.'; pn.appendChild(w); }
       // Ausblenden: Bereich wird nie angezeigt (z. B. die gedruckten Texte der weiteren Strophen)
       const hidden = Array.isArray(row.only) && !row.only.length;
-      pn.appendChild(group('Ausblenden', chip(hidden ? 'Ja, ausgeblendet' : 'Nein, anzeigen', hidden, () => { if (hidden) delete row.only; else { row.only = []; delete row.rep; delete row.refrain; } upd(); }, 'hide')));
+      pn.appendChild(group('Bereich',
+        chip('Anzeigen', !hidden, () => { if (hidden) { delete row.only; upd(); } }),
+        chip('Ausblenden', hidden, () => { if (!hidden) { row.only = []; delete row.rep; delete row.refrain; upd(); } }, 'hide')));
       if (hidden) {
         const w = document.createElement('p'); w.className = 'pn-note';
         w.textContent = 'Dieser Bereich wird beim Abspielen nicht angezeigt. Markierte Strophentexte darin werden trotzdem unten eingeblendet.';
@@ -444,7 +446,9 @@
         return;
       }
       pn.appendChild(group('Wiederholen', ...[1, 2, 3, 4].map((k) => chip(k === 1 ? 'einmal' : k + '×', (row.rep || 1) === k, () => { if (k === 1) delete row.rep; else row.rep = k; upd(); }))));
-      pn.appendChild(group('Refrain', chip(row.refrain ? 'Ja, ist Refrain' : 'Nein', !!row.refrain, () => { if (row.refrain) delete row.refrain; else row.refrain = true; upd(); })));
+      pn.appendChild(group('Refrain',
+        chip('Nein', !row.refrain, () => { if (row.refrain) { delete row.refrain; upd(); } }),
+        chip('Ja, Refrain', !!row.refrain, () => { if (!row.refrain) { row.refrain = true; upd(); } })));
       if (d.verses > 1) {
         const only = Array.isArray(row.only) ? row.only : null;
         const chips = [chip('alle', !only, () => { delete row.only; upd(); })];
