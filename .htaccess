@@ -3,7 +3,7 @@ DirectoryIndex index.php
 Options -Indexes
 
 # Nur über index.php (mit Anmeldung) erreichbar; interne Dateien nie ausliefern
-<FilesMatch "^(app\.html|songs\.json|songs\.source\.json|README\.md|.*\.py|.*\.sh)$">
+<FilesMatch "^(app\.html|songs\.json|songs\.source\.json|.*\.md|.*\.py|.*\.sh)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
