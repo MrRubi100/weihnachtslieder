@@ -420,6 +420,7 @@
   $('#btnSlower').onclick = () => { changeSpeed(-5); activity(); };
   $('#btnList').onclick = () => openDrawer(true);
   $('#plSwitch').onclick = () => { openDrawer(false); window.WLHome && WLHome.open(); };
+  $('#btnHome').onclick = () => { openDrawer(false); window.WLHome && WLHome.open(); };
   $('#btnClose').onclick = () => openDrawer(false);
   $('#scrim').onclick = () => openDrawer(false);
 

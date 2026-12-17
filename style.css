@@ -212,7 +212,11 @@ body.drawer #scrim { opacity: 1; pointer-events: auto; }
 #list .b { grid-column: 2; font-size: 13px; opacity: .55; margin-top: 2px; }
 #list .d { grid-row: 1 / span 2; grid-column: 3; font-size: 13px; opacity: .5; font-variant-numeric: tabular-nums; }
 #list li.cur .song-btn, #list li.cur .verses { background: var(--pine-2); border-left-color: var(--gold); }
-.settings { border-top: 1px solid rgba(255,255,255,.12); padding: 4px 20px 14px; }
+.dfoot { display: flex; align-items: flex-start; gap: 8px; border-top: 1px solid rgba(255,255,255,.12); padding-right: 14px; }
+.settings { flex: 1; min-width: 0; padding: 4px 6px 14px 20px; }
+.home-btn { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 9px 14px; border-radius: 12px; font-weight: 600; font-size: 15px; color: var(--gold); background: rgba(217,164,65,.12); }
+.home-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.home-btn:active { background: rgba(217,164,65,.25); }
 .settings summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
 .settings label { display: block; font-size: 15px; margin: 10px 0; }
 .settings output { float: right; opacity: .7; font-variant-numeric: tabular-nums; }
