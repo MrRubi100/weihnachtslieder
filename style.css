@@ -377,3 +377,6 @@ body.modal-open .ui { visibility: hidden; }
   .pled-cols { grid-template-columns: 1fr; }
   #pled[data-tab="lib"] .pled-col.mine, #pled[data-tab="mine"] .pled-col.lib { display: none; }
 }
+
+.ed-hint { font-weight: 400; font-size: 12px; opacity: .6; line-height: 1.35; }
+#edPwRow[hidden] { display: none; }

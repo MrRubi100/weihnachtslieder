@@ -62,7 +62,7 @@ Die Schätzungen lassen sich in `songs.source.json` ändern. Danach muss der Bui
 Im Verzeichnis unten gibt es **„＋ Eigene Noten hochladen“**:
 
 1. Eine PDF-Datei oder ein oder mehrere Fotos wählen (auf dem iPad auch direkt mit der Kamera). Die Reihenfolge stellt man mit ◀ ▶ ein, ✕ entfernt eine Seite.
-2. Titel, optional Komponist und Tempo eintragen, das **Upload-Passwort** eingeben, **Hochladen**.
+2. Titel, optional Komponist und Tempo eintragen, **Hochladen**. Wer das Admin-Passwort mit einträgt, schützt das Lied davor, dass andere es ändern oder löschen.
 3. Das Lied erscheint im Verzeichnis unter „Eigene Lieder“ und läuft einfach durch.
 4. Optional über ✎ → **Wiederholungen & Strophen**:
    - Mit einem Tipp auf die Seite setzt man Trennlinien zwischen den Notenzeilen. Die Zeilen werden über alle Seiten durchnummeriert.
@@ -79,7 +79,7 @@ Beim Öffnen erscheint die Startseite mit drei Möglichkeiten:
 - **▶ 10 Weihnachtslieder**: der eingebaute Vorschlag, startet sofort. Mit ✎ daneben wird daraus eine eigene Kopie, die man verändern kann.
 - **Playlists**: alle gemeinsamen Playlists, dazu „Alle Lieder“. ▶ spielt eine Playlist ab, ✎ bearbeitet sie.
 - **＋ Eigene Playlist erstellen**: links die Bibliothek mit Suche (eingebaute und hochgeladene Lieder), mit ＋ hinzufügen. Rechts stellt man die Reihenfolge mit ▲ ▼ ein.
-- **＋ Noten hochladen**: nur sichtbar, wenn ein Upload-Passwort eingerichtet ist.
+- **＋ Noten hochladen**: für alle, die angemeldet sind.
 
 Playlists liegen online in `data/playlists.json` und sind für alle sichtbar, die das Freunde-Passwort haben. Alle dürfen sie anlegen und ändern. Ohne PHP (lokal) werden sie nur im Browser gespeichert. Die Startseite erreicht man später über den Playlist-Namen oben im Verzeichnis.
 
@@ -91,8 +91,8 @@ Playlists liegen online in `data/playlists.json` und sind für alle sichtbar, di
 2. Eine Datei **`api/config.local.php`** anlegen:
    ```php
    <?php
-   const SITE_PASSWORD   = 'passwort-fuer-freunde';   // Ansehen + Playlists
-   const UPLOAD_PASSWORD = 'nur-fuer-dich';           // Noten hochladen/löschen
+   const SITE_PASSWORD  = 'passwort-fuer-freunde';   // Ansehen, Playlists, Noten hochladen
+   const ADMIN_PASSWORD = 'nur-fuer-dich';           // eigene Lieder schützen, alles löschen dürfen
    ```
 3. Dem Webserver erlauben, im Projektordner `data/` anzulegen. Meist geht das automatisch, sonst den Projektordner auf 755 setzen.
 4. **Prüfen**, alle Adressen im privaten Fenster:
@@ -107,7 +107,7 @@ Playlists liegen online in `data/playlists.json` und sind für alle sichtbar, di
 
 - **Anmeldung:** Ohne Freunde-Passwort gibt es nur die Anmeldeseite. Noten, Liste und Uploads liefert `f.php` erst nach der Anmeldung aus, direkte Aufrufe sind gesperrt.
 - **Login-Cookie:** Das Cookie ist signiert und gilt 180 Tage, als HttpOnly, SameSite=Lax und über HTTPS als Secure. Wer das Passwort ändert, meldet alle ab.
-- **Zwei Passwörter:** Freunde sehen die Noten und dürfen Playlists bearbeiten. Hochladen, Ändern und Löschen von Noten geht nur mit dem Upload-Passwort.
+- **Zwei Passwörter:** Freunde dürfen alles ansehen, Playlists bearbeiten und Noten hochladen. Sie dürfen auch alle Lieder ändern oder löschen, die **nicht** der Admin hochgeladen hat. Lieder, die mit dem Admin-Passwort hochgeladen wurden (🔒 im Verzeichnis), kann nur der Admin ändern oder löschen. Ist die Seite ohne Freunde-Passwort offen, braucht jeder Upload das Admin-Passwort.
 - **Gegen Ausprobieren:** Nach 8 falschen Passwörtern innerhalb von 15 Minuten wird die IP gesperrt, für Anmeldung und Upload.
 - **Gegen fremde Seiten (CSRF):** Jede Änderung braucht einen eigenen Header, den fremde Seiten nicht mitschicken können.
 - **Uploads:** Erlaubt sind nur JPG, PNG und WebP. Der Server prüft das Bild und vergibt zufällige Dateinamen, Code kann in `data/` nicht ausgeführt werden. Fotos werden schon im Browser neu kodiert, dabei fallen EXIF-Daten wie der Aufnahmeort weg. Es gibt Obergrenzen für Seiten, Lieder und Playlists.

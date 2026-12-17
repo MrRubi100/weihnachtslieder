@@ -16,7 +16,7 @@
   // Zustand des Editors
   let song = null;            // null = neues Lied, sonst Upload-Datensatz vom Server
   let pages = [];             // [{url, w, h, blob?, idx?, cuts:[0..1]}]; idx = Index auf dem Server
-  let busy = false;
+  let busy = false, pwNeeded = false;
 
   const ed = $('#editor');
   function open(raw) {
@@ -32,6 +32,13 @@
     $('#edBy').value = raw ? raw.by || '' : '';
     $('#edSpeed').value = raw ? raw.speed || 100 : 100; showSpeed();
     $('#edPw').value = store.get('pw', '');
+    // Admin-Passwort: Pflicht bei Admin-Liedern (oder wenn die Seite offen ist), sonst optional
+    pwNeeded = WL.needAdmin() || !!(raw && raw.admin);
+    const showPw = pwNeeded || !raw;
+    $('#edPwRow').hidden = !showPw;
+    $('#edPwLabel').textContent = pwNeeded ? 'Admin-Passwort' : 'Admin-Passwort (optional)';
+    $('#edPwHint').textContent = raw && raw.admin ? 'Dieses Lied hat der Admin hochgeladen – Ändern und Löschen nur mit Admin-Passwort.'
+      : pwNeeded ? '' : 'Nur für den Admin: Mit Admin-Passwort hochgeladene Lieder können andere nicht ändern oder löschen.';
     const p = raw && raw.plan || {};
     $('#edSeq').value = (p.seq || []).join(' ');
     $('#edVerses').value = p.verses || 1;
@@ -192,7 +199,7 @@
     const title = $('#edName').value.trim();
     if (!title) { msg('Bitte einen Titel eingeben.', true); $('#edName').focus(); return; }
     if (!pages.length) { msg('Bitte mindestens eine Seite hinzufügen.', true); return; }
-    if (!$('#edPw').value) { msg('Bitte das Passwort eingeben.', true); $('#edPw').focus(); return; }
+    if (pwNeeded && !$('#edPw').value) { msg('Bitte das Admin-Passwort eingeben.', true); $('#edPw').focus(); return; }
     const seq = nums($('#edSeq').value), refrain = nums($('#edRefrain').value), max = lineCount();
     const bad = [...seq, ...refrain].find((x) => x > max);
     if (bad) { msg(`Zeile ${bad} gibt es nicht – es sind ${max} Zeilen markiert.`, true); return; }
@@ -203,8 +210,8 @@
       if (!id) {
         msg('Lied wird angelegt …');
         id = (await post('create', { title, by: $('#edBy').value, speed: $('#edSpeed').value })).id;
-      } else await post('check', {});
-      store.set('pw', $('#edPw').value);
+      }
+      if ($('#edPw').value) store.set('pw', $('#edPw').value);
       // neue Seiten hochladen (werden auf dem Server hinten angehängt)
       let added = 0;
       for (let k = 0; k < pages.length; k++) {
@@ -238,9 +245,9 @@
   $('#edDelete').onclick = async () => {
     if (!song || busy) return;
     if (Date.now() - delArmed > 4000) { delArmed = Date.now(); msg('Zum Löschen noch einmal auf „Löschen“ tippen.', true); return; }
-    if (!$('#edPw').value) { msg('Bitte das Passwort eingeben.', true); return; }
+    if (pwNeeded && !$('#edPw').value) { msg('Bitte das Admin-Passwort eingeben.', true); return; }
     busy = true;
-    try { await post('delete', { id: song.id }); store.set('pw', $('#edPw').value); busy = false; close(); await WL.reload(); }
+    try { await post('delete', { id: song.id }); busy = false; close(); await WL.reload(); }
     catch (err) { msg(err.message, true); } finally { busy = false; }
   };
 

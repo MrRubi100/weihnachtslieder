@@ -55,7 +55,7 @@
   }
   window.WLapi = api;
 
-  let builtin = [], library = [], builtinPl = [], serverPl = null, canUpload = false;
+  let builtin = [], library = [], builtinPl = [], serverPl = null, canUpload = false, needAdmin = false;
   let activePl = store.get('pl', 'vorschlag');
   fetch(asset('songs.json')).then((r) => { if (r.status === 403) { location.reload(); } return r.json(); }).then(async (d) => {
     builtin = d.songs; builtinPl = d.playlists || [];
@@ -124,7 +124,7 @@
     if (!HAS_API) return [];
     try {
       const d = await api('list');
-      canUpload = !!d.upload;
+      canUpload = !!d.upload; needAdmin = !!d.needAdmin;
       return (d.songs || []).filter((u) => u.views && u.views.length).map((u, k) => fromUpload(u, builtin.length + k + 1));
     } catch { return []; }
   }
@@ -165,7 +165,7 @@
     pause() { if (playing) setPlaying(false); },
     library: () => library, playlists: allPlaylists, current: currentPl,
     setPlaylist, savePlaylist, deletePlaylist,
-    shared: () => !!serverPl, hasApi: () => HAS_API, canUpload: () => canUpload,
+    shared: () => !!serverPl, hasApi: () => HAS_API, canUpload: () => canUpload, needAdmin: () => needAdmin,
     asset,
   };
 
@@ -504,7 +504,7 @@
       li.querySelector('.song-btn').onclick = () => { openDrawer(false); jump(i, true); };
       if (s.upload && canUpload) {
         if (activePl === 'alle' && !songs[i - 1]?.upload) { const h = document.createElement('li'); h.className = 'sect'; h.textContent = 'Eigene Lieder'; ol.appendChild(h); }
-        const e = document.createElement('button'); e.className = 'edit'; e.setAttribute('aria-label', 'Bearbeiten'); e.textContent = '✎';
+        const e = document.createElement('button'); e.className = 'edit'; e.setAttribute('aria-label', s.raw.admin ? 'Bearbeiten (Admin-Lied)' : 'Bearbeiten'); e.textContent = s.raw.admin ? '🔒' : '✎';
         e.onclick = (ev) => { ev.stopPropagation(); openDrawer(false); window.WLEditor && WLEditor.open(s.raw); };
         li.appendChild(e); li.classList.add('own');
       }

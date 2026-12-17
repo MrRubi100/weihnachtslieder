@@ -7,8 +7,10 @@
  *  GET  api.php?action=playlists                    → alle gemeinsamen Playlists
  *  POST api.php?action=plsave  (playlist=JSON)      → Playlist anlegen/ändern (Freunde dürfen das)
  *  POST api.php?action=pldelete (id)                → Playlist löschen
- *  Hochladen/Bearbeiten/Löschen von Noten braucht zusätzlich das Upload-Passwort:
- *  POST api.php?action=check   (password)           → Upload-Passwort prüfen
+ *  Noten hochladen dürfen alle Angemeldeten. Lieder, die der Admin (mit Admin-Passwort) hochgeladen hat,
+ *  kann nur der Admin ändern oder löschen; alle anderen Lieder dürfen alle Angemeldeten ändern/löschen.
+ *  Ist die Seite ohne Freunde-Passwort offen, braucht jeder Upload das Admin-Passwort.
+ *  POST api.php?action=check   (password)           → Admin-Passwort prüfen
  *  POST api.php?action=create  (password, title)    → neues Lied, liefert id
  *  POST api.php?action=page    (password, id, file) → eine Seite (Bild) anhängen
  *  POST api.php?action=save    (password, id, song) → Titel/Tempo/Zeilen/Ablauf speichern (JSON)
@@ -54,10 +56,29 @@ function db_update(callable $fn, string $name = 'uploads') {
         flock($lock, LOCK_UN); fclose($lock);
     }
 }
-function require_password(): void {
-    if (UPLOAD_PASSWORD === '') fail('Hochladen ist noch nicht eingerichtet: UPLOAD_PASSWORD in api/config.local.php setzen.', 403);
+/** Admin? Leeres Passwort = nein; falsches Passwort = Fehler (mit Drosselung). */
+function is_admin(): bool {
+    $pw = (string)($_POST['password'] ?? '');
+    if ($pw === '' || ADMIN_PASSWORD === '') return false;
     if (throttled()) fail('Zu viele Fehlversuche. Bitte in 15 Minuten noch einmal.', 429);
-    if (!check_password(UPLOAD_PASSWORD, (string)($_POST['password'] ?? ''))) fail('Falsches Upload-Passwort.', 403);
+    if (!check_password(ADMIN_PASSWORD, $pw)) fail('Falsches Admin-Passwort.', 403);
+    return true;
+}
+function can_upload(): bool { return site_protected() || ADMIN_PASSWORD !== ''; }
+/** Hochladen: Freunde (angemeldet) dürfen; bei offener Seite nur der Admin. */
+function require_upload_right(): bool {
+    $admin = is_admin();
+    if (!site_protected() && !$admin) fail(ADMIN_PASSWORD === '' ? 'Hochladen ist nicht eingerichtet.' : 'Hochladen nur mit Admin-Passwort.', 403);
+    return $admin;
+}
+/** Ändern/Löschen: Admin-Lieder nur mit Admin-Passwort, alle anderen dürfen alle Angemeldeten. */
+function require_edit_right(string $id): void {
+    $admin = require_upload_right();
+    foreach (db_read()['songs'] as $s) {
+        if ($s['id'] === $id && !empty($s['admin']) && !$admin) {
+            fail('Dieses Lied hat der Admin hochgeladen – Ändern und Löschen nur mit Admin-Passwort.', 403);
+        }
+    }
 }
 function clean_text($s, int $max): string {
     $s = trim(preg_replace('/[\x00-\x1F\x7F]/u', ' ', (string)$s) ?? '');
@@ -79,7 +100,7 @@ function num($v, float $min, float $max): float {
 
 $action = (string)($_GET['action'] ?? '');
 if (!auth_ok()) fail('Bitte anmelden.', 401);
-if ($action === 'list') out(['ok' => true, 'upload' => UPLOAD_PASSWORD !== ''] + db_read());
+if ($action === 'list') out(['ok' => true, 'upload' => can_upload(), 'needAdmin' => !site_protected()] + db_read());
 if ($action === 'playlists') out(['ok' => true] + db_read('playlists'));
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('POST erwartet.', 405);
 // Schutz gegen fremde Seiten, die Formulare an uns schicken (CSRF): eigener Header nötig
@@ -87,27 +108,26 @@ if (($_SERVER['HTTP_X_WL'] ?? '') !== '1') fail('Ungültige Anfrage.', 400);
 
 switch ($action) {
 case 'check':
-    require_password();
-    out(['ok' => true]);
+    out(['ok' => true, 'admin' => is_admin()]);
 
 case 'create':
-    require_password();
+    $admin = require_upload_right();
     $title = clean_text($_POST['title'] ?? '', 160);
     if ($title === '') fail('Titel fehlt.');
     $id = substr(bin2hex(random_bytes(8)), 0, 10);
-    db_update(function (&$db) use ($id, $title) {
+    db_update(function (&$db) use ($id, $title, $admin) {
         if (count($db['songs']) >= MAX_UPLOAD_SONGS) fail('Maximale Anzahl eigener Lieder erreicht.');
         $db['songs'][] = [
             'id' => $id, 'title' => $title, 'by' => clean_text($_POST['by'] ?? '', 160),
             'speed' => (int)num($_POST['speed'] ?? 100, 25, 400),
-            'views' => [], 'created' => date('c'),
+            'views' => [], 'created' => date('c'), 'admin' => $admin,
         ];
     });
     out(['ok' => true, 'id' => $id]);
 
 case 'page':
-    require_password();
     $id = valid_id($_POST['id'] ?? '');
+    require_edit_right($id);
     $f = $_FILES['file'] ?? null;
     if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) fail('Datei fehlt oder ist zu groß (Server-Limit upload_max_filesize).');
     if ($f['size'] > MAX_IMAGE_BYTES) fail('Bild ist zu groß.');
@@ -131,8 +151,8 @@ case 'page':
     out(['ok' => true, 'page' => $res]);
 
 case 'save':
-    require_password();
     $id = valid_id($_POST['id'] ?? '');
+    require_edit_right($id);
     $in = json_decode((string)($_POST['song'] ?? ''), true);
     if (!is_array($in)) fail('Daten fehlen.');
     db_update(function (&$db) use ($id, $in) {
@@ -181,8 +201,8 @@ case 'save':
     out(['ok' => true]);
 
 case 'delete':
-    require_password();
     $id = valid_id($_POST['id'] ?? '');
+    require_edit_right($id);
     db_update(function (&$db) use ($id) {
         $i = find_song($db, $id);
         foreach ($db['songs'][$i]['views'] as $v) @unlink(__DIR__ . '/../' . $v['src']);

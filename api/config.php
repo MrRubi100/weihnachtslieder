@@ -3,12 +3,13 @@
 // (wird nicht ins Git-Repo übernommen, bei Updates nicht überschreiben):
 //
 //   <?php
-//   const SITE_PASSWORD   = 'passwort-fuer-freunde';     // Ansehen + Playlists (leer = Seite offen)
-//   const UPLOAD_PASSWORD = 'nur-fuer-dich';             // Noten hochladen/löschen (leer = gesperrt)
+//   const SITE_PASSWORD  = 'passwort-fuer-freunde';   // Ansehen, Playlists, Noten hochladen (leer = Seite offen)
+//   const ADMIN_PASSWORD = 'nur-fuer-dich';           // eigene Lieder schützen, alles löschen dürfen
 //
 if (is_file(__DIR__ . '/config.local.php')) require __DIR__ . '/config.local.php';
 if (!defined('SITE_PASSWORD')) define('SITE_PASSWORD', '');
-if (!defined('UPLOAD_PASSWORD')) define('UPLOAD_PASSWORD', '');
+// UPLOAD_PASSWORD = alter Name für ADMIN_PASSWORD
+if (!defined('ADMIN_PASSWORD')) define('ADMIN_PASSWORD', defined('UPLOAD_PASSWORD') ? UPLOAD_PASSWORD : '');
 
 const DATA_DIR = __DIR__ . '/../data';
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
