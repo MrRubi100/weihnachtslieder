@@ -258,7 +258,7 @@
   // ---------- Schritt 2: Markieren ----------
   const HELP = {
     cut: 'Tippe zwischen zwei Notenzeilen, um dort eine Trennlinie zu setzen. Am runden Griff ⇕ kannst du eine Linie nach oben oder unten ziehen, ✕ löscht sie.',
-    set: 'Tippe auf eine Zeile, um sie einzustellen: wiederholen, Refrain oder in welchen Strophen sie gesungen wird.',
+    set: 'Tippe auf eine Zeile, um sie einzustellen: ausblenden, wiederholen, Refrain oder in welchen Strophen sie gesungen wird.',
     text: 'Stehen die Texte der weiteren Strophen unter den Noten? Tippe auf so einen Text, um ihn zu markieren, und zieh die Ränder zurecht. Beim Abspielen wird er in seiner Strophe oben eingeblendet.',
   };
   ed.querySelectorAll('.ed-modes button').forEach((b) => b.onclick = () => { mode = b.dataset.mode; sel = null; renderMark(); });
@@ -276,7 +276,7 @@
     const b = [];
     if ((row.rep || 1) > 1) b.push(row.rep + '×');
     if (row.refrain) b.push('Refrain');
-    if (Array.isArray(row.only)) b.push(row.only.length ? (nv > 1 ? 'nur Str. ' + row.only.join(', ') : '') : 'übersprungen');
+    if (Array.isArray(row.only)) b.push(row.only.length ? (nv > 1 ? 'nur Str. ' + row.only.join(', ') : '') : 'ausgeblendet');
     return b.filter(Boolean);
   }
 
@@ -434,6 +434,15 @@
       head.append(prev, t, next, x);
       pn.appendChild(head);
       if ($('#edSeq').value.trim()) { const w = document.createElement('p'); w.className = 'pn-note'; w.textContent = 'Hinweis: Eine eigene Reihenfolge ist eingetragen, „Wiederholen“ gilt deshalb nicht.'; pn.appendChild(w); }
+      // Ausblenden: Bereich wird nie angezeigt (z. B. die gedruckten Texte der weiteren Strophen)
+      const hidden = Array.isArray(row.only) && !row.only.length;
+      pn.appendChild(group('Ausblenden', chip(hidden ? 'Ja, ausgeblendet' : 'Nein, anzeigen', hidden, () => { if (hidden) delete row.only; else { row.only = []; delete row.rep; delete row.refrain; } upd(); }, 'hide')));
+      if (hidden) {
+        const w = document.createElement('p'); w.className = 'pn-note';
+        w.textContent = 'Dieser Bereich wird beim Abspielen nicht angezeigt. Markierte Strophentexte darin werden trotzdem unten eingeblendet.';
+        pn.appendChild(w);
+        return;
+      }
       pn.appendChild(group('Wiederholen', ...[1, 2, 3, 4].map((k) => chip(k === 1 ? 'einmal' : k + '×', (row.rep || 1) === k, () => { if (k === 1) delete row.rep; else row.rep = k; upd(); }))));
       pn.appendChild(group('Refrain', chip(row.refrain ? 'Ja, ist Refrain' : 'Nein', !!row.refrain, () => { if (row.refrain) delete row.refrain; else row.refrain = true; upd(); })));
       if (d.verses > 1) {
@@ -448,10 +457,6 @@
           }));
         }
         pn.appendChild(group('In Strophe', ...chips));
-        if (only && !only.length) { const w = document.createElement('p'); w.className = 'pn-note'; w.textContent = 'Diese Zeile wird in keiner Strophe gesungen (übersprungen).'; pn.appendChild(w); }
-      } else {
-        const skip = Array.isArray(row.only) && !row.only.length;
-        pn.appendChild(group('Überspringen', chip(skip ? 'Ja, nicht singen' : 'Nein', skip, () => { if (skip) delete row.only; else row.only = []; upd(); })));
       }
       const help = document.createElement('p'); help.className = 'pn-note';
       help.textContent = 'Refrain: wird nach dem Strophentext gesungen, mit dem Text direkt unter den Noten.';

@@ -466,6 +466,7 @@ body.modal-open .ui { visibility: hidden; }
 .chip { min-width: 44px; min-height: 42px; padding: 8px 14px; border-radius: 21px; font-weight: 600; font-size: 15px; background: rgba(29,43,36,.07); }
 .chip.on { background: var(--pine); color: var(--gold); }
 .chip.danger { color: var(--berry); }
+.chip.hide.on { background: var(--berry); color: #fff; }
 .chip.nav { min-width: 42px; padding: 8px; }
 .chip:disabled { opacity: .3; }
 .pn-note { font-size: 13px; opacity: .65; margin: 6px 0 0; line-height: 1.4; }
